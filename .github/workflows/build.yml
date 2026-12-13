@@ -1,0 +1,101 @@
+name: Build gyroscope.prx
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Build type'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
+
+jobs:
+  build:
+    name: Build (${{ github.event.inputs.build_type || 'release' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            lld \
+            make \
+            wget \
+            tar \
+            xz-utils \
+            git \
+            python3
+
+      - name: Download OpenOrbis PS4 Toolchain
+        id: toolchain
+        run: |
+          # OpenOrbis release tarball (adjust version if needed)
+          TOOLCHAIN_VERSION="2024.01.01"
+          TOOLCHAIN_URL="https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/${TOOLCHAIN_VERSION}/OpenOrbis-PS4-Toolchain-${TOOLCHAIN_VERSION}-linux.tar.xz"
+
+          echo "Downloading toolchain from ${TOOLCHAIN_URL}..."
+          wget -q "${TOOLCHAIN_URL}" -O toolchain.tar.xz
+
+          echo "Extracting..."
+          tar -xf toolchain.tar.xz
+
+          # Find the extracted directory
+          TOOLCHAIN_DIR=$(find . -maxdepth 1 -type d -name "OpenOrbis-PS4-Toolchain*" | head -1)
+          echo "TOOLCHAIN_DIR=${TOOLCHAIN_DIR}" >> $GITHUB_ENV
+          echo "Toolchain extracted to: ${TOOLCHAIN_DIR}"
+
+      - name: Clone and build GoldHEN Plugins SDK
+        run: |
+          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK
+          cd GoldHEN_Plugins_SDK
+          make -j$(nproc)
+          echo "GOLDHEN_SDK=$(pwd)" >> $GITHUB_ENV
+
+      - name: Build plugin
+        run: |
+          export OO_PS4_TOOLCHAIN="${TOOLCHAIN_DIR}"
+          export GOLDHEN_SDK="${GOLDHEN_SDK}"
+
+          echo "OO_PS4_TOOLCHAIN=${OO_PS4_TOOLCHAIN}"
+          echo "GOLDHEN_SDK=${GOLDHEN_SDK}"
+
+          if [ "${BUILD_TYPE}" = "debug" ]; then
+            make DEBUG=1 -j$(nproc)
+          else
+            make -j$(nproc)
+          fi
+
+      - name: Verify output
+        run: |
+          ls -la build/prx*/gyroscope.prx
+          file build/prx*/gyroscope.prx
+
+      - name: Upload artifact (release)
+        if: env.BUILD_TYPE == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyroscope-prx-release
+          path: build/prx_final/gyroscope.prx
+          retention-days: 30
+
+      - name: Upload artifact (debug)
+        if: env.BUILD_TYPE == 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyroscope-prx-debug
+          path: build/prx_debug/gyroscope.prx
+          retention-days: 30
