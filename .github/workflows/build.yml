@@ -34,55 +34,34 @@ jobs:
             clang \
             lld \
             make \
-            wget \
-            tar \
-            xz-utils \
             git \
             python3
 
-      - name: Download OpenOrbis PS4 Toolchain
-        id: toolchain
+      - name: Download illusion0001 OpenOrbis Toolchain (same as GoldHEN SDK)
         run: |
-          # OpenOrbis latest release
-          TOOLCHAIN_TAG="v0.5.4"
-          TOOLCHAIN_URL="https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/${TOOLCHAIN_TAG}/toolchain-llvm-18.tar.gz"
+          # Use the same toolchain as GoldHEN Plugins SDK CI
+          curl -sL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
+          echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_ENV
+          ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain
 
-          echo "Downloading toolchain from ${TOOLCHAIN_URL}..."
-          wget -q "${TOOLCHAIN_URL}" -O toolchain.tar.gz
-
-          echo "Extracting..."
-          tar -xf toolchain.tar.gz
-
-          # Toolchain extracts to OpenOrbis/PS4Toolchain/
-          TOOLCHAIN_DIR=$(find . -type d -name "PS4Toolchain" | head -1)
-          if [ -z "$TOOLCHAIN_DIR" ]; then
-            # Fallback: try toolchain* pattern
-            TOOLCHAIN_DIR=$(find . -maxdepth 2 -type d -name "toolchain*" | head -1)
-          fi
-          if [ -z "$TOOLCHAIN_DIR" ]; then
-            echo "ERROR: Could not find toolchain directory"
-            find . -type d
-            exit 1
-          fi
-          echo "TOOLCHAIN_DIR=${TOOLCHAIN_DIR}" >> $GITHUB_ENV
-          echo "Toolchain extracted to: ${TOOLCHAIN_DIR}"
-          ls -la "${TOOLCHAIN_DIR}"
-
-      - name: Clone and build GoldHEN Plugins SDK
+      - name: Build GoldHEN Plugins SDK
         run: |
           git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK
           cd GoldHEN_Plugins_SDK
-          export OO_PS4_TOOLCHAIN="${TOOLCHAIN_DIR}"
-          make -j$(nproc)
-          echo "GOLDHEN_SDK=$(pwd)" >> $GITHUB_ENV
+          make DEBUGFLAGS=1
+          make PRINTF=1
+          make DEBUGFLAGS=1 PRINTF=1
+          make clean
+          make install
+          echo "GOLDHEN_SDK=$GITHUB_WORKSPACE/GoldHEN_Plugins_SDK" >> $GITHUB_ENV
 
       - name: Build plugin
         run: |
-          export OO_PS4_TOOLCHAIN="${TOOLCHAIN_DIR}"
-          export GOLDHEN_SDK="${GOLDHEN_SDK}"
+          export OO_PS4_TOOLCHAIN="$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain"
+          export GOLDHEN_SDK="$GITHUB_WORKSPACE/GoldHEN_Plugins_SDK"
 
-          echo "OO_PS4_TOOLCHAIN=${OO_PS4_TOOLCHAIN}"
-          echo "GOLDHEN_SDK=${GOLDHEN_SDK}"
+          echo "OO_PS4_TOOLCHAIN=$OO_PS4_TOOLCHAIN"
+          echo "GOLDHEN_SDK=$GOLDHEN_SDK"
 
           if [ "${BUILD_TYPE}" = "debug" ]; then
             make DEBUG=1 -j$(nproc)
