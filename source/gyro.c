@@ -281,6 +281,9 @@ void gyro_profile_set_defaults(GyroProfile* profile) {
     profile->stick_center_max_deviation = 40.0f;
     profile->menu_enabled = true;
     profile->menu_buttons = SCE_PAD_BUTTON_R1 | SCE_PAD_BUTTON_LEFT;
+    profile->menu_select_buttons = SCE_PAD_BUTTON_TOUCH_PAD;
+    profile->menu_back_buttons = SCE_PAD_BUTTON_OPTIONS;
+    profile->menu_render = 0;
 }
 
 static int parse_float_list(const char* str, float* out, int max_count) {
@@ -419,6 +422,26 @@ static void load_section(ini_table_s* table, const char* section, GyroProfile* p
         if (btns != NULL) {
             int mask = parse_button_list(btns);
             if (mask != 0) profile->menu_buttons = mask;
+        }
+    }
+    {
+        const char* btns = ini_table_get_entry(table, section, "MenuSelectButtons");
+        if (btns != NULL) {
+            int mask = parse_button_list(btns);
+            if (mask != 0) profile->menu_select_buttons = mask;
+        }
+    }
+    {
+        const char* btns = ini_table_get_entry(table, section, "MenuBackButtons");
+        if (btns != NULL) {
+            int mask = parse_button_list(btns);
+            if (mask != 0) profile->menu_back_buttons = mask;
+        }
+    }
+    {
+        const char* render = ini_table_get_entry(table, section, "MenuRender");
+        if (render != NULL) {
+            profile->menu_render = (strncasecmp(render, "overlay", 7) == 0) ? 1 : 0;
         }
     }
 }

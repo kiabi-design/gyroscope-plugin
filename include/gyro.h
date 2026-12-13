@@ -317,6 +317,14 @@ float saturation_strength;  // Soft-saturation applied to the output
                              // are pressed together (edge) the menu opens.
                              // Default R1|LEFT. Same name syntax as
                              // gyro_toggle_buttons, e.g. "R1 LEFT".
+    int menu_select_buttons; // captured by the menu while open: confirm /
+                             // toggle / reset. Default TOUCH_PAD.
+    int menu_back_buttons;   // captured while open: closes the menu.
+                             // Default OPTIONS. (D-pad is always captured.)
+                             // The game still receives every other button.
+    int menu_render;         // 0 = notifications (default, safe),
+                             // 1 = on-screen overlay (experimental, needs a
+                             // linear 8888 frame buffer; see overlay_ps4.c)
 } GyroProfile;
 
 // Loads [default] then overlays [<titleid>] (if present) from the given INI
