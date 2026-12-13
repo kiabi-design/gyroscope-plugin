@@ -53,10 +53,20 @@ jobs:
           echo "Extracting..."
           tar -xf toolchain.tar.gz
 
-          # Find the extracted directory (usually toolchain-llvm-18)
-          TOOLCHAIN_DIR=$(find . -maxdepth 1 -type d -name "toolchain*" | head -1)
+          # Toolchain extracts to OpenOrbis/PS4Toolchain/
+          TOOLCHAIN_DIR=$(find . -type d -name "PS4Toolchain" | head -1)
+          if [ -z "$TOOLCHAIN_DIR" ]; then
+            # Fallback: try toolchain* pattern
+            TOOLCHAIN_DIR=$(find . -maxdepth 2 -type d -name "toolchain*" | head -1)
+          fi
+          if [ -z "$TOOLCHAIN_DIR" ]; then
+            echo "ERROR: Could not find toolchain directory"
+            find . -type d
+            exit 1
+          fi
           echo "TOOLCHAIN_DIR=${TOOLCHAIN_DIR}" >> $GITHUB_ENV
           echo "Toolchain extracted to: ${TOOLCHAIN_DIR}"
+          ls -la "${TOOLCHAIN_DIR}"
 
       - name: Clone and build GoldHEN Plugins SDK
         run: |
