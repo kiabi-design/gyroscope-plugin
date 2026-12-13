@@ -120,15 +120,25 @@ static uint32_t g_last_notify_ms = 0;
 static bool g_notified_once = false;
 
 // ---- helpers ----------------------------------------------------------
-static void neutralize(ScePadData* pData) {
-    pData->buttons = 0;
-    pData->leftStick.x = 128;
-    pData->leftStick.y = 128;
-    pData->rightStick.x = 128;
-    pData->rightStick.y = 128;
-    pData->analogButtons.l2 = 0;
-    pData->analogButtons.r2 = 0;
-    pData->touchData.touchNum = 0;
+// Menu-only neutralization: zero out ONLY buttons used by the menu UI,
+// leave sticks, triggers, gyro data, and all other buttons untouched
+// so the player can live-test gyro aim while the menu is open.
+static void neutralize_menu_only(ScePadData* pData) {
+    // Buttons intercepted by menu: D-pad, Cross, Square, Circle, Triangle
+    // (R1/Left are the open combo; they're already masked via g_armed logic)
+    static const uint32_t MENU_BUTTON_MASK =
+        SCE_PAD_BUTTON_UP
+      | SCE_PAD_BUTTON_DOWN
+      | SCE_PAD_BUTTON_LEFT
+      | SCE_PAD_BUTTON_RIGHT
+      | SCE_PAD_BUTTON_CROSS
+      | SCE_PAD_BUTTON_SQUARE
+      | SCE_PAD_BUTTON_CIRCLE
+      | SCE_PAD_BUTTON_TRIANGLE;
+
+    pData->buttons &= ~MENU_BUTTON_MASK;
+    // DO NOT touch: leftStick, rightStick, analogButtons.l2/r2, angularVelocity,
+    // acceleration, touchData -- let gyro aim and normal gameplay continue.
 }
 
 static float snap_clamp(float v, float step, float lo, float hi) {
@@ -467,13 +477,13 @@ bool menu_process_sample(int32_t handle, ScePadData* pData) {
         if (!edge) return false;
 
         open_menu(handle, cur, now);
-        neutralize(pData);
+        neutralize_menu_only(pData);
         return true;
     }
 
     // ---- menu is open ----
     if (handle != g_handle) return false;   // other controllers play on
-    neutralize(pData);
+    neutralize_menu_only(pData);
 
     g_armed |= ~cur;
     uint32_t eff = cur & g_armed;
