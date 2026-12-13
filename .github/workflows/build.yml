@@ -1,4 +1,4 @@
-name: Build gyroscope.prx
+name: Build gyro_aim.prx
 
 on:
   push:
@@ -72,21 +72,21 @@ jobs:
 
       - name: Verify output
         run: |
-          ls -la build/prx*/gyroscope.prx
-          file build/prx*/gyroscope.prx
+          ls -la build/prx*/gyro_aim.prx
+          file build/prx*/gyro_aim.prx
 
       - name: Upload artifact (release)
         if: env.BUILD_TYPE == 'release'
         uses: actions/upload-artifact@v4
         with:
-          name: gyroscope-prx-release
-          path: build/prx_final/gyroscope.prx
+          name: gyro_aim-prx-release
+          path: build/prx_final/gyro_aim.prx
           retention-days: 30
 
       - name: Upload artifact (debug)
         if: env.BUILD_TYPE == 'debug'
         uses: actions/upload-artifact@v4
         with:
-          name: gyroscope-prx-debug
-          path: build/prx_debug/gyroscope.prx
+          name: gyro_aim-prx-debug
+          path: build/prx_debug/gyro_aim.prx
           retention-days: 30

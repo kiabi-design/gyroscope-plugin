@@ -18,6 +18,7 @@
 #include "config.h"
 #include "gyro.h"
 #include "menu.h"
+#include "overlay.h"
 #include "pad.h"
 
 attr_public const char* g_pluginName = "gyro_aim";
@@ -114,12 +115,16 @@ s32 attr_public plugin_load(s32 argc, const char* argv[]) {
 
     gyro_state_init(&profile);
     menu_init(PLUGIN_CONFIG_PATH, title_id);
+    if (profile.menu_enabled && profile.menu_render == 1) {
+        overlay_init();
+    }
 
     return 0;
 }
 
 s32 attr_public plugin_unload(s32 argc, const char* argv[]) {
     log_info("<%s Ver.0x%08x> %s\n", g_pluginName, g_pluginVersion, __func__);
+    overlay_shutdown();
     UNHOOK(scePadRead);
     UNHOOK(scePadReadState);
 

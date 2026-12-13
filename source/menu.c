@@ -3,25 +3,22 @@
 //
 // Design notes
 // ------------
-// * Rendering: a GoldHEN plugin has no safe way to draw into the game's
-//   frame buffer, so the menu is shown through system notifications (via
-//   platform_notify) plus lightbar color. Notifications are throttled
-//   (leading + trailing edge) so holding LEFT/RIGHT doesn't flood the
-//   notification queue; the last value always gets shown.
-// * Input isolation: while the menu is open every sample is neutralized
-//   (buttons = 0, both sticks centered, L2/R2 = 0, no touches) so the game
-//   cannot react to menu navigation. After closing, input stays neutralized
-//   until all buttons have been released once (or a short timeout), so the
-//   button used to close the menu doesn't leak into the game either.
+// * The game keeps running. While the menu is open only the buttons the
+//   menu captures (D-pad, MenuSelectButtons, MenuBackButtons) are removed
+//   from pData->buttons; everything else, sticks, triggers and the gyro
+//   aiming itself keep working, so values can be tuned live. After the
+//   menu closes the captured buttons stay hidden until released once (or a
+//   short timeout) so the closing press doesn't leak into the game.
 //   The very first sample(s) of the open combo (e.g. R1 pressed a few ms
-//   before LEFT) are seen by the game -- unavoidable without delaying all
-//   input; pick a combo whose buttons are harmless in your games.
-// * Edits are applied LIVE (gyro_set_profile on every change) so the effect
-//   can be tried immediately after closing the menu. They are only written
-//   to gyroaim.ini when the player asks (SQUARE or the "Save" item).
+//   before LEFT) are seen by the game -- unavoidable without delaying
+//   input; R1 is not captured at all.
+// * Rendering: overlay.c draws menu_get_view() on screen when the overlay
+//   backend is active; otherwise this file shows system notifications
+//   (throttled) instead. Both show the same state.
+// * Edits are applied LIVE (gyro_set_profile on every change) and only
+//   written to gyroaim.ini when the player picks "Save".
 // * Timing uses platform_time_ms(), never sample counts, so hold-to-repeat
-//   feels the same whether the game polls at 60 Hz or the pad reports at
-//   250 Hz.
+//   feels the same at any polling rate.
 #include "menu.h"
 
 #include <math.h>
@@ -32,19 +29,18 @@
 #include "config.h"
 #include "gyro.h"
 #include "gyro_common.h"
+#include "overlay.h"
 #include "platform.h"
 
-#define MENU_REPEAT_DELAY_MS 350       // hold time before auto-repeat starts
-#define MENU_REPEAT_INTERVAL_MS 70     // auto-repeat period
-#define MENU_FAST_AFTER_REPEATS 12     // after this many repeats, step x5
+#define MENU_REPEAT_DELAY_MS 350
+#define MENU_REPEAT_INTERVAL_MS 70
+#define MENU_FAST_AFTER_REPEATS 12
 #define MENU_FAST_MULT 5
-#define MENU_NOTIFY_MIN_INTERVAL_MS 600  // min gap between item toasts
-#define MENU_RELEASE_TIMEOUT_MS 1500   // max time input stays masked after close
+#define MENU_NOTIFY_MIN_INTERVAL_MS 600   // notification fallback only
+#define MENU_RELEASE_TIMEOUT_MS 1500
+#define MENU_STATUS_MS 3000
 
-#define MENU_DIR_BUTTONS (SCE_PAD_BUTTON_UP | SCE_PAD_BUTTON_DOWN | SCE_PAD_BUTTON_LEFT | SCE_PAD_BUTTON_RIGHT)
-#define MENU_LIGHTBAR_R 200
-#define MENU_LIGHTBAR_G 0
-#define MENU_LIGHTBAR_B 255
+#define MENU_DPAD (SCE_PAD_BUTTON_UP | SCE_PAD_BUTTON_DOWN | SCE_PAD_BUTTON_LEFT | SCE_PAD_BUTTON_RIGHT)
 
 typedef enum ItemKind { K_BOOL, K_FLOAT, K_INT, K_SCOPE, K_ACTION } ItemKind;
 typedef enum ItemAction { A_NONE, A_RECAL, A_SAVE, A_RELOAD } ItemAction;
@@ -90,27 +86,30 @@ static const MenuItem kItems[] = {
     M_ACTION("Reload from gyroaim.ini", A_RELOAD),
 };
 #define ITEM_COUNT ((int)(sizeof(kItems) / sizeof(kItems[0])))
+_Static_assert(sizeof(kItems) / sizeof(kItems[0]) <= MENU_VIEW_MAX_ITEMS, "increase MENU_VIEW_MAX_ITEMS");
 
 // ---- state ------------------------------------------------------------
 static char g_ini_path[160];
 static char g_title_id[32];
 
-static bool g_open = false;
+static volatile bool g_open = false;
 static int32_t g_handle = -1;           // pad that opened the menu
 static GyroProfile g_p;                 // working copy while open
-static int g_sel = 0;
+static volatile int g_sel = 0;
 static bool g_scope_all = false;        // save target: false = this game
 static bool g_unsaved = false;
-static bool g_recal_on_close = false;
 static bool g_backup_done = false;
 
 static bool g_prev_combo = false;       // open-combo edge detector
-static bool g_wait_release = false;     // masking input after close
+static bool g_wait_release = false;     // hiding captured buttons after close
 static uint32_t g_wait_start = 0;
+static uint32_t g_wait_mask = 0;
 
 static uint32_t g_armed = 0;            // buttons allowed to act (released
                                         // at least once since opening)
 static uint32_t g_prev_eff = 0;
+static bool g_prev_select = false;
+static bool g_prev_back = false;
 static uint32_t g_hold_btn = 0;
 static uint32_t g_next_repeat = 0;
 static int g_repeat_n = 0;
@@ -119,40 +118,13 @@ static bool g_notify_pending = false;
 static uint32_t g_last_notify_ms = 0;
 static bool g_notified_once = false;
 
+static char g_status[72];
+static uint32_t g_status_until = 0;
+static volatile uint32_t g_version = 0;
+
+static void touch_view(void) { g_version++; }
+
 // ---- helpers ----------------------------------------------------------
-// Full neutralization: zeros everything (for post-close masking to prevent leaks).
-static void neutralize(ScePadData* pData) {
-    pData->buttons = 0;
-    pData->leftStick.x = 128;
-    pData->leftStick.y = 128;
-    pData->rightStick.x = 128;
-    pData->rightStick.y = 128;
-    pData->analogButtons.l2 = 0;
-    pData->analogButtons.r2 = 0;
-    pData->touchData.touchNum = 0;
-}
-
-// Menu-only neutralization: zero out ONLY buttons used by the menu UI,
-// leave sticks, triggers, gyro data, and all other buttons untouched
-// so the player can live-test gyro aim while the menu is open.
-static void neutralize_menu_only(ScePadData* pData) {
-    // Buttons intercepted by menu: D-pad, Cross, Square, Circle, Triangle
-    // (R1/Left are the open combo; they're already masked via g_armed logic)
-    static const uint32_t MENU_BUTTON_MASK =
-        SCE_PAD_BUTTON_UP
-      | SCE_PAD_BUTTON_DOWN
-      | SCE_PAD_BUTTON_LEFT
-      | SCE_PAD_BUTTON_RIGHT
-      | SCE_PAD_BUTTON_CROSS
-      | SCE_PAD_BUTTON_SQUARE
-      | SCE_PAD_BUTTON_CIRCLE
-      | SCE_PAD_BUTTON_TRIANGLE;
-
-    pData->buttons &= ~MENU_BUTTON_MASK;
-    // DO NOT touch: leftStick, rightStick, analogButtons.l2/r2, angularVelocity,
-    // acceleration, touchData -- let gyro aim and normal gameplay continue.
-}
-
 static float snap_clamp(float v, float step, float lo, float hi) {
     if (step > 0.0f) v = roundf(v / step) * step;
     if (v < lo) v = lo;
@@ -160,59 +132,79 @@ static float snap_clamp(float v, float step, float lo, float hi) {
     return v;
 }
 
-static void notify_now(uint32_t now, const char* text) {
+static void item_value_text(int idx, char* out, size_t n) {
+    const MenuItem* it = &kItems[idx];
+    const uint8_t* base = (const uint8_t*)&g_p;
+    switch (it->kind) {
+        case K_BOOL:
+            snprintf(out, n, "%s", *(const bool*)(base + it->offset) ? "ON" : "OFF");
+            break;
+        case K_FLOAT:
+            snprintf(out, n, it->fmt, (double)*(const float*)(base + it->offset));
+            break;
+        case K_INT:
+            snprintf(out, n, "%d", *(const int*)(base + it->offset));
+            break;
+        case K_SCOPE:
+            if (g_scope_all) snprintf(out, n, "ALL games");
+            else if (g_title_id[0] != '\0') snprintf(out, n, "%s", g_title_id);
+            else snprintf(out, n, "this game");
+            break;
+        case K_ACTION:
+        default:
+            out[0] = '\0';
+            break;
+    }
+}
+
+static void buttons_to_text(uint32_t mask, char* out, size_t n) {
+    static const struct { uint32_t bit; const char* name; } kNames[] = {
+        { SCE_PAD_BUTTON_L1, "L1" }, { SCE_PAD_BUTTON_R1, "R1" },
+        { SCE_PAD_BUTTON_L3, "L3" }, { SCE_PAD_BUTTON_R3, "R3" },
+        { SCE_PAD_BUTTON_OPTIONS, "OPTIONS" }, { SCE_PAD_BUTTON_TOUCH_PAD, "TOUCHPAD" },
+        { SCE_PAD_BUTTON_CROSS, "X" }, { SCE_PAD_BUTTON_CIRCLE, "O" },
+        { SCE_PAD_BUTTON_SQUARE, "SQUARE" }, { SCE_PAD_BUTTON_TRIANGLE, "TRIANGLE" },
+        { SCE_PAD_BUTTON_UP, "UP" }, { SCE_PAD_BUTTON_DOWN, "DOWN" },
+        { SCE_PAD_BUTTON_LEFT, "LEFT" }, { SCE_PAD_BUTTON_RIGHT, "RIGHT" },
+    };
+    out[0] = '\0';
+    for (size_t i = 0; i < sizeof(kNames) / sizeof(kNames[0]); i++) {
+        if (!(mask & kNames[i].bit)) continue;
+        if (out[0] != '\0') strncat(out, "+", n - strlen(out) - 1);
+        strncat(out, kNames[i].name, n - strlen(out) - 1);
+    }
+}
+
+static void set_status(uint32_t now, const char* text) {
+    snprintf(g_status, sizeof(g_status), "%s", text);
+    g_status_until = now + MENU_STATUS_MS;
+    touch_view();
+    if (!overlay_is_active()) {
+        platform_notify(text);
+        g_last_notify_ms = now;
+        g_notified_once = true;
+    }
+}
+
+// Notification fallback: one throttled toast with the selected item.
+static void flush_notify(uint32_t now) {
+    if (!g_notify_pending) return;
+    if (overlay_is_active()) { g_notify_pending = false; return; }
+    if (g_notified_once && (uint32_t)(now - g_last_notify_ms) < MENU_NOTIFY_MIN_INTERVAL_MS) return;
+    char val[40], text[160];
+    item_value_text(g_sel, val, sizeof(val));
+    snprintf(text, sizeof(text), "GYRO MENU %d/%d%s\n%s%s%s", g_sel + 1, ITEM_COUNT,
+             g_unsaved ? " *" : "", kItems[g_sel].label, val[0] ? ": " : "", val);
+    g_notify_pending = false;
     platform_notify(text);
     g_last_notify_ms = now;
     g_notified_once = true;
 }
 
-static void format_item(int idx, char* out, size_t n) {
-    const MenuItem* it = &kItems[idx];
-    const uint8_t* base = (const uint8_t*)&g_p;
-    switch (it->kind) {
-        case K_BOOL:
-            snprintf(out, n, "%s: %s", it->label, *(const bool*)(base + it->offset) ? "ON" : "OFF");
-            break;
-        case K_FLOAT: {
-            char val[24];
-            snprintf(val, sizeof(val), it->fmt, (double)*(const float*)(base + it->offset));
-            snprintf(out, n, "%s: %s", it->label, val);
-            break;
-        }
-        case K_INT:
-            snprintf(out, n, "%s: %d", it->label, *(const int*)(base + it->offset));
-            break;
-        case K_SCOPE:
-            if (g_scope_all) {
-                snprintf(out, n, "%s: ALL games [default]", it->label);
-            } else if (g_title_id[0] != '\0') {
-                snprintf(out, n, "%s: this game [%s]", it->label, g_title_id);
-            } else {
-                snprintf(out, n, "%s: this game (no title id -> [default])", it->label);
-            }
-            break;
-        case K_ACTION:
-        default:
-            snprintf(out, n, "[X] %s", it->label);
-            break;
-    }
-}
-
-static void flush_notify(uint32_t now) {
-    if (!g_notify_pending) return;
-    if (g_notified_once && (uint32_t)(now - g_last_notify_ms) < MENU_NOTIFY_MIN_INTERVAL_MS) return;
-    char line[96];
-    char text[160];
-    format_item(g_sel, line, sizeof(line));
-    snprintf(text, sizeof(text), "GYRO MENU %d/%d%s\n%s", g_sel + 1, ITEM_COUNT,
-             g_unsaved ? " *" : "", line);
-    g_notify_pending = false;
-    notify_now(now, text);
-}
-
 static void apply_live(void) {
     gyro_set_profile(&g_p);
     g_unsaved = true;
+    touch_view();
 }
 
 static void adjust_value(int dir, int mult) {
@@ -242,6 +234,7 @@ static void adjust_value(int dir, int mult) {
         }
         case K_SCOPE:
             g_scope_all = (dir > 0);                    // LEFT = this game, RIGHT = all
+            touch_view();
             break;
         case K_ACTION:
         default:
@@ -287,7 +280,7 @@ static void backup_once(void) {
     fclose(out);
 }
 
-static void value_to_text(const MenuItem* it, char* out, size_t n) {
+static void value_to_ini_text(const MenuItem* it, char* out, size_t n) {
     const uint8_t* base = (const uint8_t*)&g_p;
     if (it->kind == K_BOOL) {
         snprintf(out, n, "%s", *(const bool*)(base + it->offset) ? "true" : "false");
@@ -301,7 +294,6 @@ static void value_to_text(const MenuItem* it, char* out, size_t n) {
 static bool save_to_ini(void) {
     ini_table_s* table = ini_table_create();
     if (table == NULL) return false;
-    // A missing file is fine -- we just create it.
     bool existed = ini_table_read_from_file(table, g_ini_path);
     if (existed) backup_once();
 
@@ -312,11 +304,10 @@ static bool save_to_ini(void) {
         const MenuItem* it = &kItems[i];
         if (it->key == NULL) continue;
         char val[32];
-        value_to_text(it, val, sizeof(val));
+        value_to_ini_text(it, val, sizeof(val));
         ini_table_create_entry(table, section, it->key, val);
-        // Saving for ALL games: a per-title override of the same key would
-        // keep winning over [default] on the next load and make the save
-        // look like it did nothing for this game. Keep it in sync.
+        // Saving for ALL games: keep an existing per-title override of the
+        // same key in sync, otherwise it would keep winning over [default].
         if (g_scope_all && has_title_section && ini_table_check_entry(table, g_title_id, it->key)) {
             ini_table_create_entry(table, g_title_id, it->key, val);
         }
@@ -328,30 +319,28 @@ static bool save_to_ini(void) {
 }
 
 static void do_save(uint32_t now) {
-    bool ok = save_to_ini();
-    char text[160];
-    if (ok) {
+    if (save_to_ini()) {
         g_unsaved = false;
-        const char* target = (!g_scope_all && g_title_id[0] != '\0') ? g_title_id : "default";
-        snprintf(text, sizeof(text), "GYRO MENU\nSaved to gyroaim.ini [%s]", target);
+        char text[80];
+        snprintf(text, sizeof(text), "Saved to gyroaim.ini [%s]",
+                 (!g_scope_all && g_title_id[0] != '\0') ? g_title_id : "default");
+        set_status(now, text);
     } else {
-        snprintf(text, sizeof(text), "GYRO MENU\nSAVE FAILED - cannot write gyroaim.ini");
+        set_status(now, "SAVE FAILED - cannot write gyroaim.ini");
     }
-    notify_now(now, text);
-    g_notify_pending = true;   // re-show the selected item afterwards
+    g_notify_pending = true;
 }
 
 static void do_reload(uint32_t now) {
     GyroProfile p;
     gyro_profile_set_defaults(&p);
-    bool ok = gyro_profile_load(g_ini_path, g_title_id, &p);
-    if (ok) {
+    if (gyro_profile_load(g_ini_path, g_title_id, &p)) {
         g_p = p;
         gyro_set_profile(&g_p);
         g_unsaved = false;
-        notify_now(now, "GYRO MENU\nReloaded from gyroaim.ini");
+        set_status(now, "Reloaded from gyroaim.ini");
     } else {
-        notify_now(now, "GYRO MENU\nReload failed (file missing or unreadable)");
+        set_status(now, "Reload failed (file missing or unreadable)");
     }
     g_notify_pending = true;
 }
@@ -363,29 +352,34 @@ static void open_menu(int32_t handle, uint32_t cur_buttons, uint32_t now) {
     g_p = gyro_get_profile();
     g_armed = ~cur_buttons;       // buttons still held from the combo can't act
     g_prev_eff = 0;
+    g_prev_select = g_prev_back = false;
     g_hold_btn = 0;
     g_repeat_n = 0;
     g_unsaved = false;
-    g_recal_on_close = false;
-    g_notify_pending = true;      // item toast follows the help toast
-    platform_set_lightbar(handle, MENU_LIGHTBAR_R, MENU_LIGHTBAR_G, MENU_LIGHTBAR_B);
-    notify_now(now, "GYRO MENU\nUp/Down: select  Left/Right: change\n"
-                    "X: toggle/reset  Square: save  O: close");
+    g_status[0] = '\0';
+    g_notify_pending = true;
+    touch_view();
+    if (!overlay_is_active()) {
+        platform_notify("GYRO MENU\nD-pad: select / change value\n"
+                        "TOUCHPAD: toggle / reset   OPTIONS: close");
+        g_last_notify_ms = now;
+        g_notified_once = true;
+    }
 }
 
-static void close_menu(uint32_t now) {
+static void close_menu(uint32_t now, uint32_t capture) {
     g_open = false;
     g_wait_release = true;
     g_wait_start = now;
+    g_wait_mask = capture;
     g_notify_pending = false;
     g_hold_btn = 0;
-    gyro_reset_aim_state();
-    if (g_recal_on_close) {
-        gyro_request_recalibration();
-        g_recal_on_close = false;
+    g_status[0] = '\0';
+    touch_view();
+    if (!overlay_is_active()) {
+        platform_notify(g_unsaved ? "Gyro menu closed\nChanges active, NOT saved"
+                                  : "Gyro menu closed");
     }
-    notify_now(now, g_unsaved ? "Gyro menu closed\nChanges active, NOT saved (Square saves)"
-                              : "Gyro menu closed");
 }
 
 // ---- per-button actions ---------------------------------------------------
@@ -402,9 +396,10 @@ static void do_dir(uint32_t btn, int mult, bool repeat) {
         adjust_value(+1, mult);
     }
     g_notify_pending = true;
+    touch_view();
 }
 
-static void do_cross(uint32_t now) {
+static void do_select(uint32_t now) {
     const MenuItem* it = &kItems[g_sel];
     switch (it->kind) {
         case K_BOOL:
@@ -422,10 +417,8 @@ static void do_cross(uint32_t now) {
             break;
         case K_ACTION:
             if (it->action == A_RECAL) {
-                g_recal_on_close = true;
-                notify_now(now, "GYRO MENU\nWill recalibrate when the menu closes.\n"
-                                "Put the controller down and keep it still.");
-                g_notify_pending = true;
+                gyro_request_recalibration();
+                set_status(now, "Recalibrating - keep the controller still");
             } else if (it->action == A_SAVE) {
                 do_save(now);
             } else if (it->action == A_RELOAD) {
@@ -449,10 +442,37 @@ void menu_init(const char* ini_path, const char* title_id) {
     g_notify_pending = false;
     g_notified_once = false;
     g_backup_done = false;
+    g_status[0] = '\0';
 }
 
 bool menu_is_open(void) {
     return g_open;
+}
+
+uint32_t menu_view_version(void) {
+    return g_version;
+}
+
+void menu_get_view(MenuView* out) {
+    memset(out, 0, sizeof(*out));
+    out->open = g_open;
+    if (!out->open) return;
+    out->unsaved = g_unsaved;
+    out->count = ITEM_COUNT;
+    out->selected = g_sel;
+    for (int i = 0; i < ITEM_COUNT; i++) {
+        snprintf(out->items[i].label, sizeof(out->items[i].label), "%s", kItems[i].label);
+        item_value_text(i, out->items[i].value, sizeof(out->items[i].value));
+        out->items[i].is_action = (kItems[i].kind == K_ACTION);
+    }
+    if (g_status[0] != '\0' && (int32_t)(platform_time_ms() - g_status_until) < 0) {
+        snprintf(out->status, sizeof(out->status), "%s", g_status);
+    }
+    GyroProfile prof = gyro_get_profile();
+    char sel[24], back[24];
+    buttons_to_text((uint32_t)prof.menu_select_buttons, sel, sizeof(sel));
+    buttons_to_text((uint32_t)prof.menu_back_buttons, back, sizeof(back));
+    snprintf(out->hint, sizeof(out->hint), "D-pad:move  %s:OK  %s:close", sel, back);
 }
 
 bool menu_process_sample(int32_t handle, ScePadData* pData) {
@@ -460,19 +480,24 @@ bool menu_process_sample(int32_t handle, ScePadData* pData) {
     uint32_t now = platform_time_ms();
     uint32_t cur = pData->buttons;
 
+    GyroProfile prof = gyro_get_profile();
+    uint32_t select_mask = (uint32_t)prof.menu_select_buttons;
+    uint32_t back_mask = (uint32_t)prof.menu_back_buttons;
+    uint32_t capture = MENU_DPAD | select_mask | back_mask;
+
     if (!g_open) {
-        bool just_left_wait = false;
+        // After closing keep hiding the captured buttons until released.
         if (g_wait_release && handle == g_handle) {
-            if (cur == 0 || (uint32_t)(now - g_wait_start) > MENU_RELEASE_TIMEOUT_MS) {
+            if ((cur & g_wait_mask) == 0 || (uint32_t)(now - g_wait_start) > MENU_RELEASE_TIMEOUT_MS) {
                 g_wait_release = false;
-                just_left_wait = true;
             } else {
-                neutralize(pData);
-                return true;
+                pData->buttons &= ~g_wait_mask;
             }
+            uint32_t m = (uint32_t)prof.menu_buttons;
+            g_prev_combo = (m != 0) && ((cur & m) == m);   // never open straight out of this window
+            return false;
         }
 
-        GyroProfile prof = gyro_get_profile();
         if (!prof.menu_enabled || prof.menu_buttons == 0) {
             g_prev_combo = false;
             return false;
@@ -481,35 +506,36 @@ bool menu_process_sample(int32_t handle, ScePadData* pData) {
         bool combo = ((cur & mask) == mask);
         bool edge = combo && !g_prev_combo;
         g_prev_combo = combo;
-        if (just_left_wait) {
-            // Never open straight out of the post-close masking window,
-            // even if the combo happens to still be held.
-            return false;
-        }
         if (!edge) return false;
 
         open_menu(handle, cur, now);
-        neutralize_menu_only(pData);
+        pData->buttons &= ~capture;
         return true;
     }
 
-    // ---- menu is open ----
+    // ---- menu is open: the game keeps everything except captured buttons ----
     if (handle != g_handle) return false;   // other controllers play on
-    neutralize_menu_only(pData);
+    pData->buttons &= ~capture;
 
     g_armed |= ~cur;
     uint32_t eff = cur & g_armed;
     uint32_t pressed = eff & ~g_prev_eff;
     g_prev_eff = eff;
 
-    if (pressed & (SCE_PAD_BUTTON_CIRCLE | SCE_PAD_BUTTON_TRIANGLE)) {
-        close_menu(now);
+    bool sel_now = (select_mask != 0) && ((eff & select_mask) == select_mask);
+    bool back_now = (back_mask != 0) && ((eff & back_mask) == back_mask);
+    bool sel_edge = sel_now && !g_prev_select;
+    bool back_edge = back_now && !g_prev_back;
+    g_prev_select = sel_now;
+    g_prev_back = back_now;
+
+    if (back_edge) {
+        close_menu(now, capture);
         return true;
     }
-    if (pressed & SCE_PAD_BUTTON_SQUARE) do_save(now);
-    if (pressed & SCE_PAD_BUTTON_CROSS) do_cross(now);
+    if (sel_edge) do_select(now);
 
-    uint32_t dir_pressed = pressed & MENU_DIR_BUTTONS;
+    uint32_t dir_pressed = pressed & MENU_DPAD & ~(select_mask | back_mask);
     if (dir_pressed != 0) {
         uint32_t btn = dir_pressed & (~dir_pressed + 1u);   // lowest set bit
         g_hold_btn = btn;
@@ -526,6 +552,10 @@ bool menu_process_sample(int32_t handle, ScePadData* pData) {
         }
     }
 
+    if (g_status[0] != '\0' && (int32_t)(now - g_status_until) >= 0) {
+        g_status[0] = '\0';
+        touch_view();
+    }
     flush_notify(now);
     return true;
 }

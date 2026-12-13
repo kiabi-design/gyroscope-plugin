@@ -44,8 +44,8 @@ make DEBUG=1
 ```
 
 Output binaries:
-- `build/prx_final/gyroscope.prx` (release — this is what ships)
-- `build/prx_debug/gyroscope.prx` (debug)
+- `build/prx_final/gyro_aim.prx` (release — this is what ships)
+- `build/prx_debug/gyro_aim.prx` (debug)
 
 To build the Mac tuner (sibling repo, separate CMake build):
 
@@ -82,6 +82,8 @@ source/
                     item list (offsetof into GyroProfile), input isolation, live apply,
                     save/reload of gyroaim.ini. Called first thing from
                     gyro_process_sample().
+  overlay.h/.c     on-screen menu drawing (platform independent)
+  overlay_ps4.c    PS4 frame-buffer backend (hook + render thread, opt-in)
   platform_ps4.c   real scePadSetLightBar / sceKernelGetProcessTime /
                     sceKernelSendNotificationRequest calls
 test/
@@ -202,16 +204,17 @@ Separate subsystem, same two-gate design pattern as gyro bias, for a different s
 
 If you're debugging an in-game directional-drift complaint, the diagnostic order is: (1) check if red lightbar flashes happen during idle — if never, stillness gates aren't passing at all (check `bias_stillness_magnitude_threshold` against real hand-held tremor, not desk-rest tremor); (2) if flashes happen and don't stop, an axis has a persistent non-zero average that needs a manual recalibration in a neutral position, not a config tweak; (3) if no flashes and drift still happens, suspect the DeadZoneBias ramp/gain curve/stick-center path instead of gyro bias.
 
-## In-game settings menu (`menu.c`)
+## In-game settings menu (`menu.c`, `overlay.c`, `overlay_ps4.c`)
 
-- Opened by the `MenuButtons` combo (default `R1 LEFT`, edge-triggered). While open, `menu_process_sample()` returns true and the sample is **neutralized** (buttons 0, sticks 128, L2/R2 0, no touches) so the game sees nothing; `gyro_process_sample()` returns immediately and none of the aiming/bias logic runs. After close, input stays neutralized until all buttons are released once (or `MENU_RELEASE_TIMEOUT_MS`), so the closing button doesn't leak into the game.
-- **Rendering is notification-only** (`platform_notify` → `sceKernelSendNotificationRequest`) plus a magenta lightbar. A GoldHEN plugin has no safe way to draw into the game's frame buffer. Item toasts are throttled (leading + trailing, `MENU_NOTIFY_MIN_INTERVAL_MS`) because the notification queue backs up otherwise. Labels are ASCII on purpose (font coverage not verified).
-- Items are a static table keyed by `offsetof(GyroProfile, member)` + kind (bool/float/int). To add a tunable to the menu, add one `M_BOOL/M_FLOAT/M_INT` row — it is automatically navigable, live-applied, reset-to-default-able (CROSS) and saved. Gain curves are not menu-editable (arrays).
-- Edits are applied live via `gyro_set_profile()` (no recalibration). They are only written on SQUARE / the Save item. Save target is `[TITLE_ID]` ("this game", default) or `[default]` ("all games"; also rewrites same keys in an existing `[TITLE_ID]` section so a per-title override can't mask the save). The ini is read, modified key-by-key and rewritten — **comments in the file are lost** (the vendored parser drops them); the first save per session copies the old file to `gyroaim.ini.menu.bak`.
-- Hold-to-repeat and toast throttling use `platform_time_ms()`, not sample counts (the rest of the plugin uses sample counts; menu timing must feel the same at 60 Hz game polling and 250 Hz pad reports).
-- `config.c` fix made for the menu: the old `eof_hack()` kept its "first EOF counts as newline" state in a process-wide static, so only the very first file read per process kept a last line without trailing newline; a second read (menu save/reload) silently dropped it and a save would then delete that key. Now per-read.
-- The Mac tuner must provide `platform_time_ms()` and `platform_notify()` (stdout / HUD line is fine) if it links `menu.c`; it can also simply not link `menu.c` and stub `menu_process_sample()` to return false.
-- Verified: `make test` (host), and a `clang -fsyntax-only` pass of all `source/*.c` against the real OpenOrbis + GoldHEN SDK headers. **Not yet verified on hardware**: the toast appearance/latency, `sceKernelSendNotificationRequest` linking against the stub libkernel, and the open combo against real games.
+- Opened by the `MenuButtons` combo (default `R1 LEFT`, edge-triggered). **The game keeps running**: `menu_process_sample()` only clears the captured buttons (D-pad + `MenuSelectButtons` + `MenuBackButtons`) from `pData->buttons`; sticks, triggers, other buttons and the whole gyro pipeline are untouched so settings can be tuned live. After close the captured buttons stay hidden until released once (or `MENU_RELEASE_TIMEOUT_MS`).
+- `menu_get_view()` produces a `MenuView` snapshot (labels/values/selection/status/hint); `menu_view_version()` bumps on every visible change. Two renderers consume it: `overlay.c` (pixels) and the notification fallback inside `menu.c` (throttled toasts, used while `overlay_is_active()` is false). Labels are ASCII (8x8 public-domain font in `include/font8x8_basic.h`).
+- `overlay.c` is platform-independent (draws into any 32-bit buffer, opaque + write-only because frame buffers are write-combined; bounds-checked). `overlay_ps4.c` is the PS4 backend: hooks `sceVideoOutRegisterBuffers` (via **HOOK_CONTINUE** — the one place we call through a hook; see the scePadRead crash note below, this is why it's opt-in via `MenuRender = overlay`), records buffer addresses/format, and a thread stamps the panel onto the buffer reported by `sceVideoOutGetFlipStatus().currentBuffer` whenever the flip counter, buffer index or view version changes. **Only linear A8R8G8B8 / A8B8G8R8 buffers are supported.** Tiled (`tmode 0`) and 10-bit/HDR buffers are logged as unsupported and the menu falls back to notifications. Adding tiled support needs the exact display tile mode (2D thin, Liverpool pipe/bank swizzle) and must be validated on hardware using the logged `overlay: buffer set ...` lines — do not guess it blind.
+- Items are a static table keyed by `offsetof(GyroProfile, member)` + kind (bool/float/int). To add a tunable, add one `M_BOOL/M_FLOAT/M_INT` row (and bump `MENU_VIEW_MAX_ITEMS` if needed): navigable, live-applied, resettable, saved automatically. Gain curves are not menu-editable (arrays).
+- Edits are applied live via `gyro_set_profile()`; written only by the "Save" item. Save target is `[TITLE_ID]` ("this game", default) or `[default]` ("all games"; also rewrites same keys in an existing `[TITLE_ID]` section so a per-title override can't mask the save). The ini is read, modified key-by-key and rewritten — **comments in the file are lost** (the vendored parser drops them); the first save per session copies the old file to `gyroaim.ini.menu.bak`.
+- Hold-to-repeat and toast throttling use `platform_time_ms()`, not sample counts.
+- `config.c` fix made for the menu: the old `eof_hack()` kept its "first EOF counts as newline" state in a process-wide static, so only the very first file read per process kept a last line without trailing newline; a second read (menu save/reload) silently dropped it. Now per-read.
+- The Mac tuner must provide `platform_time_ms()`, `platform_notify()`, `overlay_is_active()` if it links `menu.c`; or simply not link `menu.c` and stub `menu_process_sample()` to return false.
+- Verified: `make test` (host: menu logic, ini round trip, renderer bounds), and `clang -fsyntax-only` of all `source/*.c` against the real OpenOrbis + GoldHEN SDK headers. **Not verified on hardware**: overlay hook stability, which games expose linear 8888 buffers, flicker, notification appearance, `-lSceVideoOut` linking.
 
 ## Config keys reference (all loaded in `gyro.c`'s `load_section()`, all defaulted in `gyro_profile_set_defaults()` — keep `gyroaim.ini.example` in sync with both)
 
@@ -220,6 +223,9 @@ If you're debugging an in-game directional-drift complaint, the diagnostic order
 | `Enabled` | `enabled` | true | |
 | `MenuEnabled` | `menu_enabled` | true | in-game menu hotkey on/off (not menu-editable) |
 | `MenuButtons` | `menu_buttons` | `R1 LEFT` | space-separated button names, same syntax as `GyroToggleButtons` (not menu-editable) |
+| `MenuSelectButtons` | `menu_select_buttons` | `TOUCH_PAD` | captured while menu open: select/toggle/reset |
+| `MenuBackButtons` | `menu_back_buttons` | `OPTIONS` | captured while menu open: close |
+| `MenuRender` | `menu_render` | `notify` | `notify` or `overlay` (experimental on-screen panel) |
 | `DeadZone` | `dead_zone` | 0.02 | rad/s, vector magnitude |
 | `DeadZoneBias` | `dead_zone_bias` | 20 | stick units, ramped floor (see above) |
 | `DeadZoneBiasRampScale` | `dead_zone_bias_ramp_scale` | 4.0 | must be > 1.0 |

@@ -1,6 +1,6 @@
-# gyroscope — Gyro Aim Plugin for PS4
+# gyro-aim for PS4
 
-gyroscope is a GoldHEN plugin that adds gyro-assisted camera aiming to PS4 games that do not have native gyro support. It hooks the gamepad input path and translates the DualShock 4 gyroscope into right-stick movement so you can aim by moving the controller.
+gyro-aim is a GoldHEN plugin that adds gyro-assisted camera aiming to PS4 games that do not have native gyro support. It hooks the gamepad input path and translates the DualShock 4 gyroscope into right-stick movement so you can aim by moving the controller.
 
 ## What it does
 
@@ -20,13 +20,13 @@ gyroscope is a GoldHEN plugin that adds gyro-assisted camera aiming to PS4 games
 ## Installation on a jailbroken PS4
 
 1. Copy the plugin binary to the GoldHEN plugin folder on the console:
-   - Source file in this repo: build/prx_final/gyroscope.prx
-   - Destination on the PS4: /data/GoldHEN/plugins/gyroscope.prx
+   - Source file in this repo: build/prx_final/gyro_aim.prx
+   - Destination on the PS4: /data/GoldHEN/plugins/gyro_aim.prx
 2. Add the plugin to /data/GoldHEN/plugins.ini:
 
 ```ini
 [default]
-/data/GoldHEN/plugins/gyroscope.prx
+/data/GoldHEN/plugins/gyro_aim.prx
 ```
 
 3. Copy gyroaim.ini.example to /data/GoldHEN/gyroaim.ini and edit it.
@@ -43,19 +43,22 @@ gyroscope is a GoldHEN plugin that adds gyro-assisted camera aiming to PS4 games
 
 ## In-game settings menu
 
-Press the menu combo (default **R1 + D-pad Left**, change it with `MenuButtons`) at any time during a game. The lightbar turns magenta and the game stops receiving controller input while the menu is open. The menu is shown as PS4 notifications in the top-left corner: the selected item and its value pop up each time you change them.
+Press the menu combo (default **R1 + D-pad Left**, change it with `MenuButtons`) at any time during a game. **The game keeps running while the menu is open**: every button, both sticks and the triggers still reach the game and gyro aiming keeps working, so you can tune values and test them immediately. Only the buttons the menu uses are hidden from the game while it is open:
 
 | Button | Action |
 |---|---|
 | D-pad Up / Down | select item |
 | D-pad Left / Right | change value (hold to repeat; holding longer speeds it up) |
-| Cross | toggle an on/off item, run an action, or reset a number to its default |
-| Square | save to gyroaim.ini |
-| Circle / Triangle | close the menu |
+| Touchpad click (`MenuSelectButtons`) | toggle on/off, run an action (Recalibrate / Save / Reload), or reset a number to its default |
+| Options (`MenuBackButtons`) | close the menu |
 
 Items: gyro on/off, invert horizontal, invert vertical, speed horizontal, speed vertical, dead zone, dead zone bias, smoothing, damping, saturation, yaw from Z, yaw tilt weight, L2 trigger threshold, gyro drift correction, stick drift correction, recalibrate gyro, save target, save, reload.
 
-Changes take effect immediately but are only written to disk when you save. "Save target" chooses between saving for the current game only (a `[TITLE_ID]` section) or for all games (`[default]`). Saving rewrites gyroaim.ini: comments in the file are not preserved, and the previous version is copied to gyroaim.ini.menu.bak the first time you save in a session.
+Changes take effect immediately but are only written to disk when you pick "Save to gyroaim.ini". "Save target" chooses between the current game only (a `[TITLE_ID]` section) or all games (`[default]`). Saving rewrites gyroaim.ini: comments in the file are not preserved, and the previous version is copied to gyroaim.ini.menu.bak the first time you save in a session.
+
+### On-screen overlay (experimental)
+
+By default the menu is shown with PS4 notifications (`MenuRender = notify`). Set `MenuRender = overlay` to draw a real panel on screen instead. This works by writing the panel into the game's video frame buffer, which only works for games whose frame buffers are **linear 32-bit** (not tiled, not HDR). If the game's buffers are not supported the plugin falls back to notifications automatically, and logs one line per buffer set (`overlay: buffer set ... SUPPORTED / unsupported`) to the GoldHEN log so you can see why. This mode installs an extra hook (`sceVideoOutRegisterBuffers`); if a game crashes at launch with it, switch back to `notify`.
 
 ## Configuration
 
@@ -73,6 +76,9 @@ TriggerThreshold = 250
 GyroToggleButtons = L3 R3
 MenuEnabled = true
 MenuButtons = R1 LEFT
+MenuSelectButtons = TOUCH_PAD
+MenuBackButtons = OPTIONS
+MenuRender = notify
 GainRates_H = 0.02 0.05 0.15 0.40 1.00 100.0
 GainValues_H = 140 100 70 50 35 25
 LowPassAlpha = 0.5
@@ -116,7 +122,9 @@ StickCenterMaxDeviation = 40.0
 - TriggerThreshold: How hard L2 must be pressed before gyro aim engages. The value is from 0 to 255.
 - GyroToggleButtons: button combination to toggle gyro aim in-game
 - MenuEnabled: Turns the in-game settings menu hotkey on or off.
-- MenuButtons: Button combination that opens the in-game menu (default R1 LEFT). Pick buttons that do nothing harmful in your games, because the game sees them for a moment before the menu opens.
+- MenuButtons: Button combination that opens the in-game menu (default R1 LEFT). R1 is never hidden from the game; pick buttons that are harmless in your games.
+- MenuSelectButtons / MenuBackButtons: Buttons the menu captures (hides from the game) while open for select/confirm and back/close. Defaults TOUCH_PAD and OPTIONS. You can use CROSS / CIRCLE like GTA mod menus, but then those buttons stop working in the game while the menu is open.
+- MenuRender: `notify` (default) or `overlay` (experimental on-screen panel, see above).
 - GainRates_H / GainValues_H: Horizontal (yaw) gain curve. The rates are breakpoints and the values are the gain applied at each breakpoint. Higher values mean stronger horizontal aiming.
 - GainRates_V / GainValues_V: Same idea as the horizontal curve, but for vertical (pitch) aiming.
 - LowPassAlpha: Smoothing strength while the controller is actively moving. Higher values make the response feel smoother.

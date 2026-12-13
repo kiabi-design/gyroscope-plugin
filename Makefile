@@ -6,7 +6,7 @@
 #
 # Build: make
 # Debug build (verbose klog): make DEBUG=1
-# Output: build/prx/gyroscope.prx
+# Output: build/prx/gyro_aim.prx
 
 DEBUG_FLAGS := -D__FINAL__=1
 BUILD_TYPE  := _final
@@ -29,7 +29,7 @@ $(error GOLDHEN_SDK is not set. Clone GoldHEN/GoldHEN_Plugins_SDK and export GOL
 endif
 endif
 
-OUTPUT_PRX  := gyroscope
+OUTPUT_PRX  := gyro_aim
 BUILD_DIR   := build
 PRX_DIR     := $(BUILD_DIR)/prx$(BUILD_TYPE)
 ELF_DIR     := $(BUILD_DIR)/elf$(BUILD_TYPE)
@@ -41,7 +41,7 @@ TARGET_ELF  := $(ELF_DIR)/$(OUTPUT_PRX).elf
 SRC_DIR     := source
 INC_DIR     := include
 
-LIBS := -lSceLibcInternal -lGoldHEN_Hook -lkernel -lSceSysmodule -lScePad
+LIBS := -lSceLibcInternal -lGoldHEN_Hook -lkernel -lSceSysmodule -lScePad -lSceVideoOut
 
 EXTRAFLAGS := $(DEBUG_FLAGS) -D__USE_PRINTF__ -DPLUGIN_PLATFORM_PS4 -O2 -Wall -fcolor-diagnostics
 
@@ -114,5 +114,5 @@ clean:
 .PHONY: test
 test:
 	gcc -O1 -Wall -Wno-unused-function -Iinclude -o /tmp/gyro_menu_test \
-	    test/menu_test.c source/gyro.c source/config.c source/menu.c -lm
+	    test/menu_test.c source/gyro.c source/config.c source/menu.c source/overlay.c -lm
 	/tmp/gyro_menu_test
