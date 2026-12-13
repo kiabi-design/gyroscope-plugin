@@ -33,6 +33,7 @@ jobs:
           sudo apt-get install -y \
             clang \
             lld \
+            llvm \
             make \
             git \
             python3
