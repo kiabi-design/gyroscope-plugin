@@ -72,6 +72,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK
           cd GoldHEN_Plugins_SDK
+          export OO_PS4_TOOLCHAIN="${TOOLCHAIN_DIR}"
           make -j$(nproc)
           echo "GOLDHEN_SDK=$(pwd)" >> $GITHUB_ENV
 
