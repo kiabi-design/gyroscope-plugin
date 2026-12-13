@@ -120,6 +120,18 @@ static uint32_t g_last_notify_ms = 0;
 static bool g_notified_once = false;
 
 // ---- helpers ----------------------------------------------------------
+// Full neutralization: zeros everything (for post-close masking to prevent leaks).
+static void neutralize(ScePadData* pData) {
+    pData->buttons = 0;
+    pData->leftStick.x = 128;
+    pData->leftStick.y = 128;
+    pData->rightStick.x = 128;
+    pData->rightStick.y = 128;
+    pData->analogButtons.l2 = 0;
+    pData->analogButtons.r2 = 0;
+    pData->touchData.touchNum = 0;
+}
+
 // Menu-only neutralization: zero out ONLY buttons used by the menu UI,
 // leave sticks, triggers, gyro data, and all other buttons untouched
 // so the player can live-test gyro aim while the menu is open.
