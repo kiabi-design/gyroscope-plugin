@@ -83,6 +83,20 @@ jobs:
           make install
           echo "path=$GITHUB_WORKSPACE/GoldHEN_Plugins_SDK" >> $GITHUB_OUTPUT
 
+      - name: Upload toolchain artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4-toolchain
+          path: OpenOrbis/PS4Toolchain
+          retention-days: 1
+
+      - name: Upload GoldHEN SDK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: goldhen-sdk
+          path: GoldHEN_Plugins_SDK
+          retention-days: 1
+
   build-plugin:
     name: Build Plugin (gyro_aim.prx)
     needs: setup-toolchain
@@ -90,13 +104,26 @@ jobs:
     timeout-minutes: 20
     env:
       BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
-      OO_PS4_TOOLCHAIN: ${{ needs.setup-toolchain.outputs.toolchain_path }}
-      GOLDHEN_SDK: ${{ needs.setup-toolchain.outputs.sdk_path }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download toolchain artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-toolchain
+          path: OpenOrbis/PS4Toolchain
+
+      - name: Download GoldHEN SDK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: goldhen-sdk
+          path: GoldHEN_Plugins_SDK
+
       - name: Build plugin
+        env:
+          OO_PS4_TOOLCHAIN: ${{ github.workspace }}/OpenOrbis/PS4Toolchain
+          GOLDHEN_SDK: ${{ github.workspace }}/GoldHEN_Plugins_SDK
         run: |
           echo "OO_PS4_TOOLCHAIN=$OO_PS4_TOOLCHAIN"
           echo "GOLDHEN_SDK=$GOLDHEN_SDK"
@@ -135,13 +162,26 @@ jobs:
     timeout-minutes: 20
     env:
       BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
-      OO_PS4_TOOLCHAIN: ${{ needs.setup-toolchain.outputs.toolchain_path }}
-      GOLDHEN_SDK: ${{ needs.setup-toolchain.outputs.sdk_path }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download toolchain artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4-toolchain
+          path: OpenOrbis/PS4Toolchain
+
+      - name: Download GoldHEN SDK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: goldhen-sdk
+          path: GoldHEN_Plugins_SDK
+
       - name: Build app
+        env:
+          OO_PS4_TOOLCHAIN: ${{ github.workspace }}/OpenOrbis/PS4Toolchain
+          GOLDHEN_SDK: ${{ github.workspace }}/GoldHEN_Plugins_SDK
         run: |
           echo "OO_PS4_TOOLCHAIN=$OO_PS4_TOOLCHAIN"
           echo "GOLDHEN_SDK=$GOLDHEN_SDK"
