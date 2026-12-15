@@ -105,6 +105,9 @@ jobs:
     env:
       BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
     steps:
+      - name: Install lld linker
+        run: sudo apt-get update && sudo apt-get install -y lld
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -163,6 +166,9 @@ jobs:
     env:
       BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
     steps:
+      - name: Install lld linker
+        run: sudo apt-get update && sudo apt-get install -y lld
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
