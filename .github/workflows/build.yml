@@ -60,7 +60,9 @@ jobs:
             --prefix=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain \
             --disable-shared \
             CC=clang \
-            CFLAGS="-fPIC -target x86_64-pc-freebsd12-elf"
+            CFLAGS="-fPIC -target x86_64-pc-freebsd12-elf" \
+            AR=llvm-ar \
+            RANLIB=llvm-ranlib
           make -j$(nproc)
           make install
           # Verify headers installed
