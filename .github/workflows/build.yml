@@ -46,6 +46,8 @@ jobs:
 
       - name: Build GoldHEN Plugins SDK
         id: sdk
+        env:
+          OO_PS4_TOOLCHAIN: ${{ steps.toolchain.outputs.path }}
         run: |
           git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK
           cd GoldHEN_Plugins_SDK
