@@ -15,67 +15,22 @@ on:
           - debug
 
 jobs:
-  setup-toolchain:
-    name: Setup Toolchain & SDK
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      toolchain_path: ${{ steps.toolchain.outputs.path }}
-      sdk_path: ${{ steps.sdk.outputs.path }}
-    steps:
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            clang \
-            lld \
-            llvm \
-            make \
-            git \
-            python3 \
-            libpng-dev \
-            zlib1g-dev
-
-      - name: Download illusion0001 OpenOrbis Toolchain
-        id: toolchain
-        run: |
-          # Use the same toolchain as GoldHEN Plugins SDK CI
-          curl -sL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
-          echo "path=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_OUTPUT
-          ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain
-
-      - name: Build GoldHEN Plugins SDK
-        id: sdk
-        env:
-          OO_PS4_TOOLCHAIN: ${{ steps.toolchain.outputs.path }}
-        run: |
-          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK
-          cd GoldHEN_Plugins_SDK
-          make DEBUGFLAGS=1
-          make PRINTF=1
-          make DEBUGFLAGS=1 PRINTF=1
-          make clean
-          make install
-          echo "path=$GITHUB_WORKSPACE/GoldHEN_Plugins_SDK" >> $GITHUB_OUTPUT
-
   build-plugin:
     name: Build Plugin (gyro_aim.prx)
-    needs: setup-toolchain
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
-      OO_PS4_TOOLCHAIN: ${{ needs.setup-toolchain.outputs.toolchain_path }}
-      GOLDHEN_SDK: ${{ needs.setup-toolchain.outputs.sdk_path }}
+    container:
+      image: openorbis/openorbis-sdk:latest
+      options: --user root
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Build plugin
         run: |
-          echo "OO_PS4_TOOLCHAIN=$OO_PS4_TOOLCHAIN"
-          echo "GOLDHEN_SDK=$GOLDHEN_SDK"
-
+          echo "Building plugin..."
           if [ "${BUILD_TYPE}" = "debug" ]; then
             make DEBUG=1 -j$(nproc)
           else
@@ -105,23 +60,21 @@ jobs:
 
   build-app:
     name: Build App (gyro_config.prx)
-    needs: setup-toolchain
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
-      OO_PS4_TOOLCHAIN: ${{ needs.setup-toolchain.outputs.toolchain_path }}
-      GOLDHEN_SDK: ${{ needs.setup-toolchain.outputs.sdk_path }}
+    container:
+      image: openorbis/openorbis-sdk:latest
+      options: --user root
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Build app
         run: |
-          echo "OO_PS4_TOOLCHAIN=$OO_PS4_TOOLCHAIN"
-          echo "GOLDHEN_SDK=$GOLDHEN_SDK"
+          echo "Building app..."
           cd app
-
           if [ "${BUILD_TYPE}" = "debug" ]; then
             make DEBUG=1 -j$(nproc)
           else
