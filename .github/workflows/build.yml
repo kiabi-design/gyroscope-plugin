@@ -37,25 +37,40 @@ jobs:
             zlib1g-dev \
             cmake \
             ninja-build \
-            libssl-dev
+            libssl-dev \
+            texinfo \
+            bison \
+            flex
 
-      - name: Build OpenOrbis PS4 Toolchain from source
-        id: toolchain
+      - name: Download illusion0001 OpenOrbis Toolchain (for tools)
+        id: toolchain-base
         run: |
-          # Build toolchain from source to get complete sysroot with FreeBSD headers
-          git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain
-          cd OpenOrbis-PS4-Toolchain
+          curl -sL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
+          echo "path=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_OUTPUT
+          ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain
+
+      - name: Build musl libc for FreeBSD target
+        run: |
+          # Build musl libc for x86_64-pc-freebsd12 to provide standard C headers
+          git clone --depth 1 https://github.com/mirror/musl
+          cd musl
           mkdir -p build && cd build
-          cmake -G Ninja -DCMAKE_BUILD_TYPE=Release ..
-          ninja
-          # The toolchain will be in the build directory or installed
-          echo "path=$GITHUB_WORKSPACE/OpenOrbis-PS4-Toolchain/build" >> $GITHUB_OUTPUT
-          ls -la $GITHUB_WORKSPACE/OpenOrbis-PS4-Toolchain/build
+          ../configure \
+            --target=x86_64-pc-freebsd12 \
+            --prefix=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain \
+            --disable-shared \
+            CC=clang \
+            CFLAGS="-fPIC -target x86_64-pc-freebsd12-elf"
+          make -j$(nproc)
+          make install
+          # Verify headers installed
+          ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/include/stdint.h
+          ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/lib/libc.a
 
       - name: Build GoldHEN Plugins SDK
         id: sdk
         env:
-          OO_PS4_TOOLCHAIN: ${{ steps.toolchain.outputs.path }}
+          OO_PS4_TOOLCHAIN: ${{ steps.toolchain-base.outputs.path }}
         run: |
           git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK
           cd GoldHEN_Plugins_SDK
