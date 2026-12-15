@@ -40,17 +40,20 @@ TARGET_ELF  := $(ELF_DIR)/$(OUTPUT_PRX).elf
 
 SRC_DIR     := source
 INC_DIR     := include
+SHARED_DIR  := ../shared
 
 LIBS := -lSceLibcInternal -lGoldHEN_Hook -lkernel -lSceSysmodule -lScePad -lSceVideoOut
 
 EXTRAFLAGS := $(DEBUG_FLAGS) -D__USE_PRINTF__ -DPLUGIN_PLATFORM_PS4 -O2 -Wall -fcolor-diagnostics
 
-CFILES := $(wildcard $(SRC_DIR)/*.c)
-OBJS   := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(CFILES))
+# C sources (plugin + shared)
+CFILES := $(wildcard $(SRC_DIR)/*.c) $(wildcard $(SHARED_DIR)/*.c)
+OBJS   := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(wildcard $(SRC_DIR)/*.c)) \
+          $(patsubst $(SHARED_DIR)/%.c,$(OBJ_DIR)/shared_%.o,$(wildcard $(SHARED_DIR)/*.c))
 
 CFLAGS  := $(EXTRAFLAGS) --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
            -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include \
-           -I$(GH_SDK)/include -I$(INC_DIR)
+           -I$(GH_SDK)/include -I$(INC_DIR) -I$(SHARED_DIR)
 LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x -e _init --eh-frame-hdr \
            -L$(TOOLCHAIN)/lib -L$(GH_SDK) $(LIBS)
 
@@ -62,11 +65,6 @@ ifeq ($(UNAME_S),Linux)
     CREATE_FSELF_BIN := create-fself
 endif
 ifeq ($(UNAME_S),Darwin)
-    # Homebrew's llvm is keg-only and lives under a different prefix on
-    # Apple Silicon (/opt/homebrew) vs Intel (/usr/local). Prefer `brew
-    # --prefix llvm` when available, falling back to the two conventional
-    # locations. lld is a *separate* Homebrew formula from llvm (it doesn't
-    # bundle ld.lld), so its prefix is resolved independently.
     LLVM_PREFIX := $(shell brew --prefix llvm 2>/dev/null)
     ifeq ($(LLVM_PREFIX),)
         ifneq ($(wildcard /opt/homebrew/opt/llvm/bin/clang),)
@@ -86,8 +84,6 @@ ifeq ($(UNAME_S),Darwin)
     CC   := $(LLVM_PREFIX)/bin/clang
     LD   := $(LLD_PREFIX)/bin/ld.lld
     CDIR := macos
-    # The macOS release binary is (inconsistently vs. Linux) named
-    # create-fself-macos rather than create-fself.
     CREATE_FSELF_BIN := create-fself-macos
 endif
 
@@ -102,7 +98,12 @@ $(TARGET_PRX): $(OBJS)
 	$(LD) $(GH_SDK)/build/crtprx.o $(OBJS) -o $(TARGET_ELF) $(LDFLAGS)
 	$(TOOLCHAIN)/bin/$(CDIR)/$(CREATE_FSELF_BIN) -in=$(TARGET_ELF) -out=$(TARGET_ELF).oelf --lib=$(TARGET_PRX) --paid 0x3800000000000011
 
+# Plugin sources
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
+	$(CC) $(CFLAGS) -o $@ $<
+
+# Shared sources
+$(OBJ_DIR)/shared_%.o: $(SHARED_DIR)/%.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
@@ -113,6 +114,6 @@ clean:
 # Usage: make test
 .PHONY: test
 test:
-	gcc -O1 -Wall -Wno-unused-function -Iinclude -o /tmp/gyro_menu_test \
-	    test/menu_test.c source/gyro.c source/config.c source/menu.c source/overlay.c -lm
+	gcc -O1 -Wall -Wno-unused-function -Iinclude -I../shared -o /tmp/gyro_menu_test \
+	    test/menu_test.c source/gyro.c source/config.c source/menu.c source/overlay.c ../shared/gyro_profile.c -lm
 	/tmp/gyro_menu_test

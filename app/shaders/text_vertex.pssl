@@ -1,0 +1,27 @@
+// Text Vertex Shader (PSSL)
+// Renders textured quads for glyphs
+
+struct VSInput {
+    float2 position : POSITION0;
+    float2 texcoord : TEXCOORD0;
+    float4 color    : COLOR0;
+};
+
+struct VSOutput {
+    float4 position : SV_Position;
+    float2 texcoord : TEXCOORD0;
+    float4 color    : COLOR0;
+};
+
+cbuffer ViewProjCB : register(b0) {
+    float4x4 ViewProjection;
+};
+
+VSOutput main(VSInput input) {
+    VSOutput output;
+    float4 pos = float4(input.position, 0.0, 1.0);
+    output.position = mul(ViewProjection, pos);
+    output.texcoord = input.texcoord;
+    output.color = input.color;
+    return output;
+}

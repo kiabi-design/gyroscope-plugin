@@ -1,0 +1,35 @@
+// UI Fragment Shader (PSSL)
+// Solid color or simple gradient for UI panels/quads
+
+struct VSOutput {
+    float4 position : SV_Position;
+    float2 texcoord : TEXCOORD0;
+    float4 color    : COLOR0;
+};
+
+cbuffer UIParamsCB : register(b1) {
+    float4 u_color;      // Base color (r, g, b, a)
+    float  u_rounding;   // Corner rounding radius in pixels
+    float2 u_size;       // Quad size (width, height)
+    float  u_pad;
+};
+
+Texture2D u_texture : register(t0);
+SamplerState u_sampler : register(s0);
+
+float4 main(VSOutput input) : SV_Target {
+    // If texture is bound, sample it (for text, icons)
+    // Otherwise use solid color
+    float4 tex_color = u_texture.Sample(u_sampler, input.texcoord);
+
+    // Combine with vertex color
+    float4 result = input.color * u_color;
+
+    // If texture has alpha, use it (for text rendering)
+    if (tex_color.a > 0.0) {
+        result.a *= tex_color.a;
+        result.rgb = lerp(result.rgb, tex_color.rgb, tex_color.a);
+    }
+
+    return result;
+}

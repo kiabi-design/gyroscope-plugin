@@ -1,0 +1,38 @@
+// Text Fragment Shader (PSSL)
+// SDF-based text rendering for crisp glyphs at any scale
+
+struct VSOutput {
+    float4 position : SV_Position;
+    float2 texcoord : TEXCOORD0;
+    float4 color    : COLOR0;
+};
+
+cbuffer TextParamsCB : register(b1) {
+    float4 u_text_color;  // Text color (r, g, b, a)
+    float  u_smoothness;  // SDF smoothness factor
+    float  u_bold;        // Bold weight (0-1)
+    float2 u_pad;
+};
+
+Texture2D u_font_atlas : register(t0);
+SamplerState u_sampler : register(s0);
+
+float4 main(VSOutput input) : SV_Target {
+    // Sample SDF font atlas
+    float dist = u_font_atlas.Sample(u_sampler, input.texcoord).r;
+
+    // SDF to alpha with smoothstep
+    float alpha = smoothstep(0.5 - u_smoothness, 0.5 + u_smoothness, dist);
+
+    // Bold effect: shift threshold
+    alpha = smoothstep(0.5 - u_smoothness + u_bold * 0.1, 0.5 + u_smoothness, dist);
+
+    // Apply text color
+    float4 result = u_text_color;
+    result.a *= alpha * input.color.a;
+
+    // Premultiply alpha for correct blending
+    result.rgb *= result.a;
+
+    return result;
+}

@@ -1,4 +1,4 @@
-name: Build gyro_aim.prx
+name: Build gyro_aim.prx & gyro_config.prx
 
 on:
   push:
@@ -15,18 +15,14 @@ on:
           - debug
 
 jobs:
-  build:
-    name: Build (${{ github.event.inputs.build_type || 'release' }})
+  setup-toolchain:
+    name: Setup Toolchain & SDK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    env:
-      BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
-
+    timeout-minutes: 15
+    outputs:
+      toolchain_path: ${{ steps.toolchain.outputs.path }}
+      sdk_path: ${{ steps.sdk.outputs.path }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -36,16 +32,20 @@ jobs:
             llvm \
             make \
             git \
-            python3
+            python3 \
+            libpng-dev \
+            zlib1g-dev
 
-      - name: Download illusion0001 OpenOrbis Toolchain (same as GoldHEN SDK)
+      - name: Download illusion0001 OpenOrbis Toolchain
+        id: toolchain
         run: |
           # Use the same toolchain as GoldHEN Plugins SDK CI
           curl -sL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
-          echo "OO_PS4_TOOLCHAIN=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_ENV
+          echo "path=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_OUTPUT
           ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain
 
       - name: Build GoldHEN Plugins SDK
+        id: sdk
         run: |
           git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK
           cd GoldHEN_Plugins_SDK
@@ -54,13 +54,23 @@ jobs:
           make DEBUGFLAGS=1 PRINTF=1
           make clean
           make install
-          echo "GOLDHEN_SDK=$GITHUB_WORKSPACE/GoldHEN_Plugins_SDK" >> $GITHUB_ENV
+          echo "path=$GITHUB_WORKSPACE/GoldHEN_Plugins_SDK" >> $GITHUB_OUTPUT
+
+  build-plugin:
+    name: Build Plugin (gyro_aim.prx)
+    needs: setup-toolchain
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
+      OO_PS4_TOOLCHAIN: ${{ needs.setup-toolchain.outputs.toolchain_path }}
+      GOLDHEN_SDK: ${{ needs.setup-toolchain.outputs.sdk_path }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Build plugin
         run: |
-          export OO_PS4_TOOLCHAIN="$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain"
-          export GOLDHEN_SDK="$GITHUB_WORKSPACE/GoldHEN_Plugins_SDK"
-
           echo "OO_PS4_TOOLCHAIN=$OO_PS4_TOOLCHAIN"
           echo "GOLDHEN_SDK=$GOLDHEN_SDK"
 
@@ -70,12 +80,12 @@ jobs:
             make -j$(nproc)
           fi
 
-      - name: Verify output
+      - name: Verify plugin output
         run: |
           ls -la build/prx*/gyro_aim.prx
           file build/prx*/gyro_aim.prx
 
-      - name: Upload artifact (release)
+      - name: Upload plugin artifact (release)
         if: env.BUILD_TYPE == 'release'
         uses: actions/upload-artifact@v4
         with:
@@ -83,10 +93,88 @@ jobs:
           path: build/prx_final/gyro_aim.prx
           retention-days: 30
 
-      - name: Upload artifact (debug)
+      - name: Upload plugin artifact (debug)
         if: env.BUILD_TYPE == 'debug'
         uses: actions/upload-artifact@v4
         with:
           name: gyro_aim-prx-debug
           path: build/prx_debug/gyro_aim.prx
           retention-days: 30
+
+  build-app:
+    name: Build App (gyro_config.prx)
+    needs: setup-toolchain
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BUILD_TYPE: ${{ github.event.inputs.build_type || 'release' }}
+      OO_PS4_TOOLCHAIN: ${{ needs.setup-toolchain.outputs.toolchain_path }}
+      GOLDHEN_SDK: ${{ needs.setup-toolchain.outputs.sdk_path }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build app
+        run: |
+          echo "OO_PS4_TOOLCHAIN=$OO_PS4_TOOLCHAIN"
+          echo "GOLDHEN_SDK=$GOLDHEN_SDK"
+          cd app
+
+          if [ "${BUILD_TYPE}" = "debug" ]; then
+            make DEBUG=1 -j$(nproc)
+          else
+            make -j$(nproc)
+          fi
+
+      - name: Verify app output
+        run: |
+          ls -la app/build/app*/gyro_config.prx
+          file app/build/app*/gyro_config.prx
+
+      - name: Upload app artifact (release)
+        if: env.BUILD_TYPE == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyro_config-prx-release
+          path: app/build/app_final/gyro_config.prx
+          retention-days: 30
+
+      - name: Upload app artifact (debug)
+        if: env.BUILD_TYPE == 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyro_config-prx-debug
+          path: app/build/app_debug/gyro_config.prx
+          retention-days: 30
+
+  # Combined release artifacts
+  release:
+    name: Create Release Package
+    needs: [build-plugin, build-app]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.inputs.build_type != 'debug'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download plugin artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: gyro_aim-prx-release
+          path: release/
+
+      - name: Download app artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: gyro_config-prx-release
+          path: release/
+
+      - name: Create release zip
+        run: |
+          cd release
+          VERSION=$(date +%Y%m%d)
+          zip -r gyro-aim-${VERSION}.zip gyro_aim.prx gyro_config.prx
+
+      - name: Upload release package
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyro-aim-release-package
+          path: release/gyro-aim-*.zip
+          retention-days: 90

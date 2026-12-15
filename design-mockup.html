@@ -1,0 +1,2099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gyro Aim Config App - Design Mockup</title>
+    <style>
+        :root {
+            --bg-primary: #1A1A2E;
+            --bg-panel: #2D2D44;
+            --bg-panel-hover: #353550;
+            --text-primary: #E0E0E0;
+            --text-secondary: #A0A0B0;
+            --text-muted: #707080;
+            --accent-purple: #BB86FC;
+            --accent-teal: #03DAC6;
+            --accent-green: #4CAF50;
+            --accent-orange: #FF9800;
+            --accent-red: #F44336;
+            --border-color: #3D3D55;
+            --shadow: rgba(0, 0, 0, 0.4);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Font import */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: var(--accent-purple);
+            color: #1A1A2E;
+        }
+
+        .btn-primary:hover {
+            background: #D0A0FF;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--bg-panel-hover);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+        }
+
+        .btn-danger {
+            background: var(--accent-red);
+            color: white;
+        }
+
+        .btn-success {
+            background: var(--accent-green);
+            color: #1A1A2E;
+        }
+
+        /* Tab Bar */
+        .tab-bar {
+            display: flex;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 24px;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 14px 20px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            position: relative;
+            transition: color 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+        }
+
+        .tab.active {
+            color: var(--accent-purple);
+        }
+
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--accent-purple);
+            border-radius: 2px 2px 0 0;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Sidebar / Tab Content */
+        .sidebar {
+            width: 420px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .tab-panel {
+            display: none;
+            animation: fadeIn 0.15s ease;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section {
+            margin-bottom: 24px;
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 4px;
+            background: var(--accent-purple);
+            border-radius: 50%;
+        }
+
+        /* Widgets */
+        .widget-group {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .widget-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .widget-label {
+            font-size: 13px;
+            color: var(--text-primary);
+            flex: 0 0 140px;
+        }
+
+        .widget-control {
+            flex: 1;
+            max-width: 200px;
+        }
+
+        /* Slider */
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .slider {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: var(--bg-primary);
+            border-radius: 3px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--accent-purple);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 8px var(--accent-purple);
+        }
+
+        .slider-value {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--accent-teal);
+            min-width: 45px;
+            text-align: right;
+        }
+
+        /* Toggle */
+        .toggle {
+            position: relative;
+            width: 52px;
+            height: 28px;
+        }
+
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .toggle-slider::before {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            top: 3px;
+            left: 3px;
+            transition: all 0.2s ease;
+        }
+
+        .toggle input:checked + .toggle-slider {
+            background: var(--accent-purple);
+            border-color: var(--accent-purple);
+        }
+
+        .toggle input:checked + .toggle-slider::before {
+            transform: translateX(24px);
+            background: #1A1A2E;
+        }
+
+        /* Combo/Dropdown */
+        .combo {
+            position: relative;
+        }
+
+        .combo select {
+            width: 100%;
+            padding: 8px 32px 8px 12px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 13px;
+            appearance: none;
+            cursor: pointer;
+        }
+
+        .combo select:focus {
+            outline: none;
+            border-color: var(--accent-purple);
+        }
+
+        .combo::after {
+            content: '▼';
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 10px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        /* Button Combo Editor */
+        .button-combo-editor {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 36px;
+            padding: 8px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        .button-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            background: var(--accent-purple);
+            color: #1A1A2E;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .button-tag .remove {
+            background: none;
+            border: none;
+            color: inherit;
+            cursor: pointer;
+            padding: 0;
+            font-size: 14px;
+            line-height: 1;
+            opacity: 0.7;
+        }
+
+        .button-tag .remove:hover {
+            opacity: 1;
+        }
+
+        .button-picker-btn {
+            padding: 4px 12px;
+            background: transparent;
+            border: 1px dashed var(--border-color);
+            border-radius: 4px;
+            color: var(--text-secondary);
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .button-picker-btn:hover {
+            border-color: var(--accent-purple);
+            color: var(--accent-purple);
+        }
+
+        /* Gain Curve Editor */
+        .gain-curve-editor {
+            height: 160px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            position: relative;
+            cursor: crosshair;
+        }
+
+        .gain-curve-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .curve-point {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background: var(--accent-purple);
+            border: 2px solid #1A1A2E;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: grab;
+            transition: transform 0.1s ease;
+            z-index: 10;
+        }
+
+        .curve-point:hover,
+        .curve-point.dragging {
+            transform: translate(-50%, -50%) scale(1.3);
+            box-shadow: 0 0 12px var(--accent-purple);
+        }
+
+        /* Games Tab - Game List */
+        .game-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .game-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: all 0.15s ease;
+        }
+
+        .game-item:hover {
+            border-color: var(--accent-purple);
+            transform: translateX(2px);
+        }
+
+        .game-item.selected {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 0 1px var(--accent-purple);
+        }
+
+        .game-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-teal));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .game-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .game-title {
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .game-titleid {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: monospace;
+        }
+
+        .game-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-badge {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        .status-badge.on {
+            background: rgba(76, 175, 80, 0.2);
+            color: var(--accent-green);
+        }
+
+        .status-badge.off {
+            background: rgba(244, 67, 54, 0.2);
+            color: var(--accent-red);
+        }
+
+        .game-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .game-action-btn {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .game-action-btn.edit {
+            background: var(--accent-purple);
+            color: #1A1A2E;
+        }
+
+        .game-action-btn.add {
+            background: var(--accent-teal);
+            color: #1A1A2E;
+        }
+
+        .game-action-btn:hover {
+            transform: scale(1.05);
+        }
+
+        .games-toolbar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding: 12px;
+            background: var(--bg-primary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Live Preview Panel */
+        .preview-panel {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            background: var(--bg-primary);
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .preview-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .preview-card h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--accent-teal);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .preview-value {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .preview-value:last-child {
+            border-bottom: none;
+        }
+
+        .preview-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .preview-data {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            font-family: monospace;
+        }
+
+        .magnitude-bar {
+            height: 8px;
+            background: var(--bg-primary);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .magnitude-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-teal), var(--accent-purple));
+            border-radius: 4px;
+            transition: width 0.1s ease;
+        }
+
+        /* Direction Indicator */
+        .direction-indicator {
+            width: 80px;
+            height: 80px;
+            border: 2px solid var(--border-color);
+            border-radius: 50%;
+            position: relative;
+            margin: 16px auto;
+        }
+
+        .direction-needle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 2px;
+            height: 32px;
+            background: var(--accent-purple);
+            transform-origin: bottom center;
+            transform: translate(-50%, -100%) rotate(0deg);
+            transition: transform 0.1s ease;
+        }
+
+        .direction-needle::before {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: -4px;
+            width: 10px;
+            height: 10px;
+            background: var(--accent-purple);
+            border-radius: 50%;
+        }
+
+        /* Modal for Button Picker */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            width: 90%;
+            max-width: 480px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal h2 {
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .button-option {
+            padding: 14px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: center;
+        }
+
+        .button-option:hover {
+            border-color: var(--accent-purple);
+            background: var(--bg-panel-hover);
+        }
+
+        .button-option.selected {
+            border-color: var(--accent-purple);
+            background: rgba(187, 134, 252, 0.15);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: relative;
+        }
+
+        .tooltip::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+            z-index: 100;
+        }
+
+        .tooltip:hover::after {
+            opacity: 1;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-purple);
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .main-content {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+                max-height: 50vh;
+            }
+
+            .preview-panel {
+                max-height: 50vh;
+            }
+        }
+
+        /* Status bar */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 24px;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border-color);
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-dot.connected {
+            background: var(--accent-green);
+            box-shadow: 0 0 8px var(--accent-green);
+        }
+
+        .status-dot.disconnected {
+            background: var(--accent-red);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🎮 Gyro Aim Config</h1>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="reloadConfig()">🔄 Reload</button>
+                <button class="btn btn-primary" onclick="saveConfig()">💾 Save</button>
+            </div>
+        </header>
+
+        <!-- Tab Bar -->
+        <nav class="tab-bar" role="tablist">
+            <button class="tab active" role="tab" data-tab="general">General</button>
+            <button class="tab" role="tab" data-tab="response">Response</button>
+            <button class="tab" role="tab" data-tab="drift">Drift</button>
+            <button class="tab" role="tab" data-tab="flick">Flick</button>
+            <button class="tab" role="tab" data-tab="stick">Stick</button>
+            <button class="tab" role="tab" data-tab="binding">Bindings</button>
+            <button class="tab" role="tab" data-tab="games">Games</button>
+            <button class="tab" role="tab" data-tab="preview">Preview</button>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Sidebar / Tab Content -->
+            <aside class="sidebar" id="sidebar">
+                <!-- General Tab -->
+                <div class="tab-panel active" id="panel-general" role="tabpanel">
+                    <div class="section">
+                        <div class="section-title">Core Settings</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Enabled</label>
+                                <div class="widget-control">
+                                    <label class="toggle">
+                                        <input type="checkbox" id="enabled" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Trigger Threshold</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="triggerThreshold" min="1" max="255" value="250">
+                                    <span class="slider-value" id="triggerThresholdVal">250</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Activation Button</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Button</label>
+                                <div class="widget-control">
+                                    <div class="combo">
+                                        <select id="activationButton">
+                                            <option value="L2">L2 (Analog Trigger)</option>
+                                            <option value="R2">R2 (Analog Trigger)</option>
+                                            <option value="R1">R1 (Digital)</option>
+                                            <option value="L1">L1 (Digital)</option>
+                                            <option value="CROSS">Cross (X)</option>
+                                            <option value="CIRCLE">Circle (O)</option>
+                                            <option value="SQUARE">Square</option>
+                                            <option value="TRIANGLE">Triangle</option>
+                                            <option value="L3">L3</option>
+                                            <option value="R3">R3</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Mode</label>
+                                <div class="widget-control">
+                                    <div class="combo">
+                                        <select id="activationMode">
+                                            <option value="analog">Analog (pressure sensitive)</option>
+                                            <option value="digital">Digital (on/off)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Toggle Combo</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Disable Gyro</label>
+                                <div class="widget-control">
+                                    <div class="button-combo-editor" id="toggleComboEditor">
+                                        <span class="button-tag">L3 <button class="remove" onclick="removeButtonTag(this)">×</button></span>
+                                        <span class="button-tag">R3 <button class="remove" onclick="removeButtonTag(this)">×</button></span>
+                                        <button class="button-picker-btn" onclick="openButtonPicker('toggleComboEditor')">+ Add Button</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Response Tab -->
+                <div class="tab-panel" id="panel-response" role="tabpanel">
+                    <div class="section">
+                        <div class="section-title">Gain Curve (Horizontal/Yaw)</div>
+                        <div class="widget-group">
+                            <div class="gain-curve-editor" id="gainCurveEditor">
+                                <canvas class="gain-curve-canvas" id="gainCurveCanvas"></canvas>
+                            </div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
+                                Click/drag points to edit. X-axis: Input Rate | Y-axis: Gain Multiplier
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Response Shaping</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Sensitivity H</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="sensH" min="0.05" max="5" step="0.05" value="1">
+                                    <span class="slider-value" id="sensHVal">1.00</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Sensitivity V</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="sensV" min="0.05" max="5" step="0.05" value="1">
+                                    <span class="slider-value" id="sensVVal">1.00</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Dead Zone</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="deadZone" min="0" max="0.2" step="0.002" value="0.02">
+                                    <span class="slider-value" id="deadZoneVal">0.020</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Dead Zone Bias</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="deadZoneBias" min="0" max="60" step="1" value="20">
+                                    <span class="slider-value" id="deadZoneBiasVal">20</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Bias Ramp Scale</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasRampScale" min="1" max="10" step="0.1" value="4">
+                                    <span class="slider-value" id="biasRampScaleVal">4.0</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Smoothing (LowPass)</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="lowpassAlpha" min="0.05" max="1" step="0.05" value="0.5">
+                                    <span class="slider-value" id="lowpassAlphaVal">0.50</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Damping</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="dampingFactor" min="0" max="1" step="0.02" value="0.12">
+                                    <span class="slider-value" id="dampingFactorVal">0.12</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Saturation</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="saturation" min="0.5" max="8" step="0.25" value="2">
+                                    <span class="slider-value" id="saturationVal">2.0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Axis Options</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Invert X</label>
+                                <div class="widget-control">
+                                    <label class="toggle">
+                                        <input type="checkbox" id="invertX" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Invert Y</label>
+                                <div class="widget-control">
+                                    <label class="toggle">
+                                        <input type="checkbox" id="invertY" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Yaw from Z</label>
+                                <div class="widget-control">
+                                    <label class="toggle">
+                                        <input type="checkbox" id="yawFromZ" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Yaw Tilt Weight</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="yawTiltWeight" min="0" max="1" step="0.05" value="0.3">
+                                    <span class="slider-value" id="yawTiltWeightVal">0.30</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Drift Tab -->
+                <div class="tab-panel" id="panel-drift" role="tabpanel">
+                    <div class="section">
+                        <div class="section-title">Gyro Drift Correction</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Enabled</label>
+                                <div class="widget-control">
+                                    <label class="toggle">
+                                        <input type="checkbox" id="driftEnabled" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Bias Alpha</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasAlpha" min="0.001" max="0.1" step="0.001" value="0.01">
+                                    <span class="slider-value" id="biasAlphaVal">0.010</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Max Step</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasMaxStep" min="0.01" max="0.2" step="0.01" value="0.05">
+                                    <span class="slider-value" id="biasMaxStepVal">0.05</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Stationary Samples</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasStationary" min="10" max="200" step="5" value="60">
+                                    <span class="slider-value" id="biasStationaryVal">60</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Stillness Delta Thresh</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasDeltaThresh" min="0.001" max="0.05" step="0.001" value="0.01">
+                                    <span class="slider-value" id="biasDeltaThreshVal">0.010</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Stillness Mag Thresh</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasMagThresh" min="0.05" max="0.5" step="0.01" value="0.2">
+                                    <span class="slider-value" id="biasMagThreshVal">0.20</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Settle Samples</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasSettle" min="10" max="200" step="5" value="50">
+                                    <span class="slider-value" id="biasSettleVal">50</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Drift Accum Thresh</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasDriftThresh" min="0.001" max="0.05" step="0.001" value="0.01">
+                                    <span class="slider-value" id="biasDriftThreshVal">0.010</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Max Total Deviation</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="biasMaxDev" min="0.02" max="0.3" step="0.01" value="0.1">
+                                    <span class="slider-value" id="biasMaxDevVal">0.10</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flick Tab -->
+                <div class="tab-panel" id="panel-flick" role="tabpanel">
+                    <div class="section">
+                        <div class="section-title">Post-Flick Suppression</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Flick Magnitude</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="flickMag" min="0.2" max="3" step="0.05" value="1">
+                                    <span class="slider-value" id="flickMagVal">1.00</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Suppression Samples</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="flickSamples" min="3" max="30" step="1" value="12">
+                                    <span class="slider-value" id="flickSamplesVal">12</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Deadzone Scale</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="flickDzScale" min="1" max="10" step="0.5" value="5">
+                                    <span class="slider-value" id="flickDzScaleVal">5.0</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Gain Cap</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="flickGainCap" min="5" max="100" step="5" value="30">
+                                    <span class="slider-value" id="flickGainCapVal">30.0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stick Tab -->
+                <div class="tab-panel" id="panel-stick" role="tabpanel">
+                    <div class="section">
+                        <div class="section-title">Stick Drift Correction</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Enabled</label>
+                                <div class="widget-control">
+                                    <label class="toggle">
+                                        <input type="checkbox" id="stickEnabled" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Alpha</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="stickAlpha" min="0.001" max="0.1" step="0.001" value="0.01">
+                                    <span class="slider-value" id="stickAlphaVal">0.010</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Max Step</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="stickMaxStep" min="0.1" max="2" step="0.1" value="0.5">
+                                    <span class="slider-value" id="stickMaxStepVal">0.5</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Stationary Samples</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="stickStationary" min="10" max="200" step="5" value="60">
+                                    <span class="slider-value" id="stickStationaryVal">60</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Stillness Delta</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="stickDeltaThresh" min="0.1" max="5" step="0.1" value="1">
+                                    <span class="slider-value" id="stickDeltaThreshVal">1.0</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Max Plausible Drift</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="stickMaxDrift" min="5" max="60" step="1" value="30">
+                                    <span class="slider-value" id="stickMaxDriftVal">30</span>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Max Deviation</label>
+                                <div class="widget-control slider-container">
+                                    <input type="range" class="slider" id="stickMaxDev" min="10" max="80" step="2" value="40">
+                                    <span class="slider-value" id="stickMaxDevVal">40</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bindings Tab -->
+                <div class="tab-panel" id="panel-binding" role="tabpanel">
+                    <div class="section">
+                        <div class="section-title">In-Game Menu Hotkey</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Enabled</label>
+                                <div class="widget-control">
+                                    <label class="toggle">
+                                        <input type="checkbox" id="menuEnabled" checked>
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Open Combo</label>
+                                <div class="widget-control">
+                                    <div class="button-combo-editor" id="menuComboEditor">
+                                        <span class="button-tag">R1 <button class="remove" onclick="removeButtonTag(this)">×</button></span>
+                                        <span class="button-tag">LEFT <button class="remove" onclick="removeButtonTag(this)">×</button></span>
+                                        <button class="button-picker-btn" onclick="openButtonPicker('menuComboEditor')">+ Add Button</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Select Button</label>
+                                <div class="widget-control">
+                                    <div class="button-combo-editor" id="menuSelectEditor">
+                                        <span class="button-tag">TOUCHPAD <button class="remove" onclick="removeButtonTag(this)">×</button></span>
+                                        <button class="button-picker-btn" onclick="openButtonPicker('menuSelectEditor')">+ Add Button</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="widget-row">
+                                <label class="widget-label">Back Button</label>
+                                <div class="widget-control">
+                                    <div class="button-combo-editor" id="menuBackEditor">
+                                        <span class="button-tag">OPTIONS <button class="remove" onclick="removeButtonTag(this)">×</button></span>
+                                        <button class="button-picker-btn" onclick="openButtonPicker('menuBackEditor')">+ Add Button</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Menu Render Mode</div>
+                        <div class="widget-group">
+                            <div class="widget-row">
+                                <label class="widget-label">Renderer</label>
+                                <div class="widget-control">
+                                    <div class="combo">
+                                        <select id="menuRender">
+                                            <option value="notify">Notifications (Safe)</option>
+                                            <option value="overlay">Overlay (Experimental)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Games Tab -->
+                <div class="tab-panel" id="panel-games" role="tabpanel">
+                    <div class="games-toolbar">
+                        <button class="btn btn-secondary" onclick="refreshGames()">🔍 Refresh Games</button>
+                        <button class="btn btn-success" onclick="addPluginToSelected()">➕ Add Plugin to Selected</button>
+                    </div>
+
+                    <div class="section">
+                        <div class="section-title">Installed Games</div>
+                        <div class="game-list" id="gameList">
+                            <!-- Games populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Tab (in sidebar for compact view) -->
+                <div class="tab-panel" id="panel-preview" role="tabpanel">
+                    <div class="section">
+                        <div class="section-title">Live Preview</div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;">
+                            Move your controller to see live values
+                        </div>
+                        <div class="preview-card">
+                            <h3>📡 Raw Gyro (rad/s)</h3>
+                            <div class="preview-value">
+                                <span class="preview-label">X (Pitch)</span>
+                                <span class="preview-data" id="rawX">0.000</span>
+                            </div>
+                            <div class="preview-value">
+                                <span class="preview-label">Y (Yaw)</span>
+                                <span class="preview-data" id="rawY">0.000</span>
+                            </div>
+                            <div class="preview-value">
+                                <span class="preview-label">Z (Roll)</span>
+                                <span class="preview-data" id="rawZ">0.000</span>
+                            </div>
+                        </div>
+                        <div class="preview-card" style="margin-top: 12px;">
+                            <h3>🎯 Processed Output</h3>
+                            <div class="preview-value">
+                                <span class="preview-label">Yaw</span>
+                                <span class="preview-data" id="outYaw">0.000</span>
+                            </div>
+                            <div class="preview-value">
+                                <span class="preview-label">Pitch</span>
+                                <span class="preview-data" id="outPitch">0.000</span>
+                            </div>
+                            <div class="preview-value">
+                                <span class="preview-label">Stick X</span>
+                                <span class="preview-data" id="outStickX">128</span>
+                            </div>
+                            <div class="preview-value">
+                                <span class="preview-label">Stick Y</span>
+                                <span class="preview-data" id="outStickY">128</span>
+                            </div>
+                            <div class="magnitude-bar">
+                                <div class="magnitude-fill" id="magnitudeFill" style="width: 0%"></div>
+                            </div>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px; text-align: center;">
+                                Magnitude: <span id="magnitudeVal">0.00</span> rad/s
+                            </div>
+                        </div>
+                        <div class="preview-card" style="margin-top: 12px;">
+                            <h3>🧭 Direction</h3>
+                            <div class="direction-indicator">
+                                <div class="direction-needle" id="directionNeedle"></div>
+                            </div>
+                            <div style="text-align: center; font-size: 11px; color: var(--text-muted);">
+                                Angle: <span id="directionAngle">0°</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Live Preview Panel (Right Side) -->
+            <section class="preview-panel" id="previewPanel">
+                <div class="preview-grid">
+                    <div class="preview-card">
+                        <h3>📡 Raw Gyro (rad/s)</h3>
+                        <div class="preview-value">
+                            <span class="preview-label">X (Pitch)</span>
+                            <span class="preview-data" id="rawX2">0.000</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Y (Yaw)</span>
+                            <span class="preview-data" id="rawY2">0.000</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Z (Roll)</span>
+                            <span class="preview-data" id="rawZ2">0.000</span>
+                        </div>
+                    </div>
+
+                    <div class="preview-card">
+                        <h3>🧮 Bias Correction</h3>
+                        <div class="preview-value">
+                            <span class="preview-label">Bias X</span>
+                            <span class="preview-data" id="biasX">0.000</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Bias Y</span>
+                            <span class="preview-data" id="biasY">0.000</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Bias Z</span>
+                            <span class="preview-data" id="biasZ">0.000</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Stillness</span>
+                            <span class="preview-data" id="stillness">No</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Window</span>
+                            <span class="preview-data" id="windowCount">0/60</span>
+                        </div>
+                    </div>
+
+                    <div class="preview-card">
+                        <h3>🎯 Processed Output</h3>
+                        <div class="preview-value">
+                            <span class="preview-label">Yaw</span>
+                            <span class="preview-data" id="outYaw2">0.000</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Pitch</span>
+                            <span class="preview-data" id="outPitch2">0.000</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Stick X</span>
+                            <span class="preview-data" id="outStickX2">128</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Stick Y</span>
+                            <span class="preview-data" id="outStickY2">128</span>
+                        </div>
+                    </div>
+
+                    <div class="preview-card">
+                        <h3>⚡ Flick & Damping</h3>
+                        <div class="preview-value">
+                            <span class="preview-label">Flick Active</span>
+                            <span class="preview-data" id="flickActive">No</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Suppression</span>
+                            <span class="preview-data" id="suppression">0</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Damping</span>
+                            <span class="preview-data" id="dampingVal">0%</span>
+                        </div>
+                        <div class="magnitude-bar">
+                            <div class="magnitude-fill" id="magnitudeFill2" style="width: 0%"></div>
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px; text-align: center;">
+                            Magnitude: <span id="magnitudeVal2">0.00</span> rad/s
+                        </div>
+                    </div>
+
+                    <div class="preview-card">
+                        <h3>🕹️ Stick Center</h3>
+                        <div class="preview-value">
+                            <span class="preview-label">Center X</span>
+                            <span class="preview-data" id="centerX">128.0</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Center Y</span>
+                            <span class="preview-data" id="centerY">128.0</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Drift X</span>
+                            <span class="preview-data" id="driftX">0.0</span>
+                        </div>
+                        <div class="preview-value">
+                            <span class="preview-label">Drift Y</span>
+                            <span class="preview-data" id="driftY">0.0</span>
+                        </div>
+                    </div>
+
+                    <div class="preview-card">
+                        <h3>🧭 Direction Visualizer</h3>
+                        <div class="direction-indicator" style="width: 120px; height: 120px; margin: 16px auto;">
+                            <div class="direction-needle" id="directionNeedle2" style="height: 48px;"></div>
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="font-size: 18px; font-weight: 600; color: var(--accent-teal);" id="directionAngle2">0°</div>
+                            <div style="font-size: 11px; color: var(--text-muted);">Move controller to test</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Status Bar -->
+        <footer class="status-bar">
+            <div class="status-item">
+                <span class="status-dot connected" id="controllerStatus"></span>
+                <span>Controller: <span id="controllerState">Connected</span></span>
+            </div>
+            <div class="status-item">
+                <span>Config: <span id="configPath">/data/GoldHEN/gyroaim.ini</span></span>
+            </div>
+            <div class="status-item">
+                <span id="unsavedIndicator" style="color: var(--accent-orange); display: none;">● Unsaved changes</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Button Picker Modal -->
+    <div class="modal-overlay" id="buttonPickerModal">
+        <div class="modal">
+            <h2>Select Buttons</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 13px;">Click buttons to add/remove from combo. All selected must be held simultaneously.</p>
+            <div class="button-grid" id="buttonGrid"></div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeButtonPicker()">Cancel</button>
+                <button class="btn btn-primary" onclick="confirmButtonPicker()">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== STATE ====================
+        let currentTab = 'general';
+        let activeButtonPicker = null;
+        let selectedButtons = new Set();
+        let gameData = [];
+        let selectedGameIndex = -1;
+        let animationId = null;
+        let hasUnsavedChanges = false;
+
+        // Mock game data for demo
+        const mockGames = [
+            { titleId: 'CUSA00001', title: 'God of War', icon: '🎮', hasGyroConfig: true },
+            { titleId: 'CUSA00002', title: 'Marvel\'s Spider-Man', icon: '🕷️', hasGyroConfig: false },
+            { titleId: 'CUSA00003', title: 'Bloodborne', icon: '🩸', hasGyroConfig: true },
+            { titleId: 'CUSA00004', title: 'Horizon Zero Dawn', icon: '🏹', hasGyroConfig: false },
+            { titleId: 'CUSA00005', title: 'Ghost of Tsushima', icon: '🎌', hasGyroConfig: false },
+            { titleId: 'CUSA00006', title: 'The Last of Us Part II', icon: '🌿', hasGyroConfig: true },
+            { titleId: 'CUSA00007', title: 'Death Stranding', icon: '👶', hasGyroConfig: false },
+            { titleId: 'CUSA00008', title: 'Demon\'s Souls', icon: '⚔️', hasGyroConfig: false },
+        ];
+
+        // Button definitions for picker
+        const buttonDefs = [
+            { id: 'CROSS', name: 'Cross (X)', symbol: '✕' },
+            { id: 'CIRCLE', name: 'Circle (O)', symbol: '○' },
+            { id: 'SQUARE', name: 'Square', symbol: '□' },
+            { id: 'TRIANGLE', name: 'Triangle', symbol: '△' },
+            { id: 'L1', name: 'L1', symbol: 'L1' },
+            { id: 'R1', name: 'R1', symbol: 'R1' },
+            { id: 'L2', name: 'L2', symbol: 'L2' },
+            { id: 'R2', name: 'R2', symbol: 'R2' },
+            { id: 'L3', name: 'L3', symbol: 'L3' },
+            { id: 'R3', name: 'R3', symbol: 'R3' },
+            { id: 'UP', name: 'D-Pad Up', symbol: '↑' },
+            { id: 'DOWN', name: 'D-Pad Down', symbol: '↓' },
+            { id: 'LEFT', name: 'D-Pad Left', symbol: '←' },
+            { id: 'RIGHT', name: 'D-Pad Right', symbol: '→' },
+            { id: 'TOUCHPAD', name: 'Touchpad', symbol: '👆' },
+            { id: 'OPTIONS', name: 'Options', symbol: '≡' },
+        ];
+
+        // Gain curve points (default)
+        let gainPoints = [
+            { x: 0.02, y: 140 },   // deadzone
+            { x: 0.05, y: 100 },
+            { x: 0.15, y: 70 },
+            { x: 0.40, y: 50 },
+            { x: 1.00, y: 35 },
+            { x: 100.0, y: 25 },
+        ];
+
+        let draggedPoint = null;
+
+        // ==================== INIT ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            initTabs();
+            initSliders();
+            initToggles();
+            initCombos();
+            initGainCurve();
+            initButtonPicker();
+            renderGames();
+            startPreviewAnimation();
+            setupKeyboardNav();
+        });
+
+        // ==================== TABS ====================
+        function initTabs() {
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+            });
+        }
+
+        function switchTab(tabName) {
+            currentTab = tabName;
+
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+
+            document.querySelector(`[data-tab="${tabName}"]`)?.classList.add('active');
+            document.getElementById(`panel-${tabName}`)?.classList.add('active');
+        }
+
+        // ==================== SLIDERS ====================
+        function initSliders() {
+            document.querySelectorAll('.slider').forEach(slider => {
+                const valueEl = document.getElementById(slider.id + 'Val');
+                if (valueEl) {
+                    slider.addEventListener('input', () => {
+                        valueEl.textContent = parseFloat(slider.value).toFixed(
+                            slider.step && slider.step < 1 ? 3 : 0
+                        );
+                        markUnsaved();
+                    });
+                }
+            });
+        }
+
+        // ==================== TOGGLES ====================
+        function initToggles() {
+            document.querySelectorAll('.toggle input').forEach(toggle => {
+                toggle.addEventListener('change', markUnsaved);
+            });
+        }
+
+        // ==================== COMBOS ====================
+        function initCombos() {
+            document.querySelectorAll('.combo select').forEach(select => {
+                select.addEventListener('change', markUnsaved);
+            });
+        }
+
+        // ==================== GAIN CURVE ====================
+        function initGainCurve() {
+            const canvas = document.getElementById('gainCurveCanvas');
+            const ctx = canvas.getContext('2d');
+
+            function resize() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                canvas.width = rect.width * window.devicePixelRatio;
+                canvas.height = rect.height * window.devicePixelRatio;
+                canvas.style.width = rect.width + 'px';
+                canvas.style.height = rect.height + 'px';
+                ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+                drawCurve();
+            }
+
+            function drawCurve() {
+                const w = canvas.width / window.devicePixelRatio;
+                const h = canvas.height / window.devicePixelRatio;
+                const padding = 30;
+
+                ctx.clearRect(0, 0, w, h);
+
+                // Grid
+                ctx.strokeStyle = '#3D3D55';
+                ctx.lineWidth = 1;
+                for (let i = 0; i <= 10; i++) {
+                    const x = padding + (w - 2 * padding) * i / 10;
+                    ctx.beginPath();
+                    ctx.moveTo(x, padding);
+                    ctx.lineTo(x, h - padding);
+                    ctx.stroke();
+                }
+                for (let i = 0; i <= 10; i++) {
+                    const y = padding + (h - 2 * padding) * i / 10;
+                    ctx.beginPath();
+                    ctx.moveTo(padding, y);
+                    ctx.lineTo(w - padding, y);
+                    ctx.stroke();
+                }
+
+                // Axes labels
+                ctx.fillStyle = '#707080';
+                ctx.font = '10px Inter';
+                ctx.textAlign = 'center';
+                ctx.fillText('Input Rate (rad/s)', w/2, h - 8);
+                ctx.save();
+                ctx.translate(12, h/2);
+                ctx.rotate(-Math.PI/2);
+                ctx.fillText('Gain Multiplier', 0, 0);
+                ctx.restore();
+
+                // Curve
+                ctx.strokeStyle = '#BB86FC';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+
+                const maxRate = 100;
+                const maxGain = 200;
+
+                gainPoints.forEach((pt, i) => {
+                    const x = padding + (w - 2 * padding) * Math.log10(pt.x + 0.001) / Math.log10(maxRate + 0.001);
+                    const y = h - padding - (h - 2 * padding) * (pt.y / maxGain);
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+
+                // Points
+                gainPoints.forEach((pt, i) => {
+                    const x = padding + (w - 2 * padding) * Math.log10(pt.x + 0.001) / Math.log10(maxRate + 0.001);
+                    const y = h - padding - (h - 2 * padding) * (pt.y / maxGain);
+
+                    ctx.fillStyle = i === draggedPoint ? '#03DAC6' : '#BB86FC';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // White border
+                    ctx.strokeStyle = '#1A1A2E';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                });
+            }
+
+            // Mouse events
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const w = rect.width;
+                const h = rect.height;
+                const padding = 30;
+
+                gainPoints.forEach((pt, i) => {
+                    const px = padding + (w - 2 * padding) * Math.log10(pt.x + 0.001) / Math.log10(100.001);
+                    const py = h - padding - (h - 2 * padding) * (pt.y / 200);
+                    const dist = Math.hypot(x - px, y - py);
+                    if (dist < 12) {
+                        draggedPoint = i;
+                        canvas.style.cursor = 'grabbing';
+                        drawCurve();
+                    }
+                });
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (draggedPoint !== null) {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const w = rect.width;
+                    const h = rect.height;
+                    const padding = 30;
+
+                    let rate = Math.pow(10, (x - padding) / (w - 2 * padding) * Math.log10(100.001)) - 0.001;
+                    let gain = (h - padding - y) / (h - 2 * padding) * 200;
+
+                    rate = Math.max(0.001, Math.min(100, rate));
+                    gain = Math.max(1, Math.min(200, gain));
+
+                    // Keep points ordered by rate
+                    if (draggedPoint > 0) rate = Math.max(rate, gainPoints[draggedPoint - 1].x + 0.001);
+                    if (draggedPoint < gainPoints.length - 1) rate = Math.min(rate, gainPoints[draggedPoint + 1].x - 0.001);
+
+                    gainPoints[draggedPoint] = { x: rate, y: gain };
+                    drawCurve();
+                    markUnsaved();
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (draggedPoint !== null) {
+                    draggedPoint = null;
+                    canvas.style.cursor = 'crosshair';
+                    drawCurve();
+                }
+            });
+
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        // ==================== BUTTON COMBO EDITOR ====================
+        function initButtonPicker() {
+            const grid = document.getElementById('buttonGrid');
+            buttonDefs.forEach(btn => {
+                const el = document.createElement('button');
+                el.className = 'button-option';
+                el.dataset.btnId = btn.id;
+                el.innerHTML = `<span style="font-size: 20px;">${btn.symbol}</span><br>${btn.name}`;
+                el.addEventListener('click', () => toggleButtonInPicker(btn.id, el));
+                grid.appendChild(el);
+            });
+        }
+
+        function openButtonPicker(editorId) {
+            activeButtonPicker = editorId;
+            selectedButtons.clear();
+
+            // Parse current tags
+            const editor = document.getElementById(editorId);
+            editor.querySelectorAll('.button-tag').forEach(tag => {
+                const text = tag.textContent.trim().replace('×', '').trim();
+                selectedButtons.add(text);
+            });
+
+            // Update UI
+            document.querySelectorAll('.button-option').forEach(opt => {
+                opt.classList.toggle('selected', selectedButtons.has(opt.dataset.btnId));
+            });
+
+            document.getElementById('buttonPickerModal').classList.add('active');
+        }
+
+        function closeButtonPicker() {
+            document.getElementById('buttonPickerModal').classList.remove('active');
+            activeButtonPicker = null;
+            selectedButtons.clear();
+        }
+
+        function toggleButtonInPicker(btnId, el) {
+            if (selectedButtons.has(btnId)) {
+                selectedButtons.delete(btnId);
+                el.classList.remove('selected');
+            } else {
+                selectedButtons.add(btnId);
+                el.classList.add('selected');
+            }
+        }
+
+        function confirmButtonPicker() {
+            if (!activeButtonPicker) return;
+
+            const editor = document.getElementById(activeButtonPicker);
+            const pickerBtn = editor.querySelector('.button-picker-btn');
+
+            // Clear existing tags except picker button
+            editor.querySelectorAll('.button-tag').forEach(tag => tag.remove());
+
+            // Add new tags
+            selectedButtons.forEach(btnId => {
+                const tag = document.createElement('span');
+                tag.className = 'button-tag';
+                const btnDef = buttonDefs.find(b => b.id === btnId);
+                tag.innerHTML = `${btnDef ? btnDef.name : btnId} <button class="remove" onclick="removeButtonTag(this)">×</button>`;
+                editor.insertBefore(tag, pickerBtn);
+            });
+
+            markUnsaved();
+            closeButtonPicker();
+        }
+
+        function removeButtonTag(btn) {
+            btn.parentElement.remove();
+            markUnsaved();
+        }
+
+        // ==================== GAMES ====================
+        function renderGames() {
+            const container = document.getElementById('gameList');
+            container.innerHTML = '';
+
+            mockGames.forEach((game, index) => {
+                const el = document.createElement('div');
+                el.className = 'game-item' + (index === selectedGameIndex ? ' selected' : '');
+                el.innerHTML = `
+                    <div class="game-icon">${game.icon}</div>
+                    <div class="game-info">
+                        <div class="game-title">${game.title}</div>
+                        <div class="game-titleid">${game.titleId}</div>
+                    </div>
+                    <div class="game-status">
+                        <span class="status-badge ${game.hasGyroConfig ? 'on' : 'off'}">
+                            ${game.hasGyroConfig ? 'Gyro: ON' : 'Gyro: OFF'}
+                        </span>
+                        <div class="game-actions">
+                            ${game.hasGyroConfig
+                                ? `<button class="game-action-btn edit" onclick="editGameConfig(${index})">✎ Edit</button>`
+                                : `<button class="game-action-btn add" onclick="addGameConfig(${index})">+ Add</button>`
+                            }
+                        </div>
+                    </div>
+                `;
+                el.addEventListener('click', (e) => {
+                    if (!e.target.closest('.game-action-btn')) {
+                        selectGame(index);
+                    }
+                });
+                container.appendChild(el);
+            });
+        }
+
+        function selectGame(index) {
+            selectedGameIndex = index;
+            renderGames();
+        }
+
+        function refreshGames() {
+            const btn = event.target.closest('button');
+            btn.textContent = '🔄 Scanning...';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                // Simulate finding games
+                mockGames.forEach(g => g.hasGyroConfig = Math.random() > 0.5);
+                renderGames();
+                btn.textContent = '🔍 Refresh Games';
+                btn.disabled = false;
+                showToast('Found ' + mockGames.length + ' games');
+            }, 1000);
+        }
+
+        function addGameConfig(index) {
+            mockGames[index].hasGyroConfig = true;
+            renderGames();
+            showToast('Created config for ' + mockGames[index].title);
+            markUnsaved();
+        }
+
+        function editGameConfig(index) {
+            showToast('Opening config for ' + mockGames[index].title);
+            switchTab('general');
+        }
+
+        function addPluginToSelected() {
+            if (selectedGameIndex === -1) {
+                showToast('Select a game first');
+                return;
+            }
+            const game = mockGames[selectedGameIndex];
+            showToast('Added plugin to ' + game.title + ' (plugins.ini updated)');
+            // In real app: append to /data/GoldHEN/plugins.ini
+        }
+
+        // ==================== PREVIEW ANIMATION ====================
+        function startPreviewAnimation() {
+            let time = 0;
+
+            function animate() {
+                time += 0.016;
+
+                // Simulate gyro input (sinusoidal movement)
+                const rawX = Math.sin(time * 0.5) * 0.5;
+                const rawY = Math.sin(time * 0.7) * 0.8;
+                const rawZ = Math.sin(time * 0.3) * 0.2;
+
+                // Simulate bias (slow drift)
+                const biasX = Math.sin(time * 0.05) * 0.02;
+                const biasY = Math.cos(time * 0.03) * 0.03;
+                const biasZ = Math.sin(time * 0.02) * 0.01;
+
+                // Processed output (with deadzone, gain, etc.)
+                const deadzone = 0.02;
+                const mag = Math.hypot(rawY - biasY, rawX - biasX);
+                let outMag = 0;
+                if (mag > deadzone) {
+                    outMag = (mag - deadzone) * 50; // simplified gain
+                }
+                const angle = Math.atan2(rawY - biasY, rawX - biasX);
+                const outYaw = outMag * Math.cos(angle);
+                const outPitch = outMag * Math.sin(angle);
+                const stickX = Math.round(128 + outYaw);
+                const stickY = Math.round(128 - outPitch);
+
+                // Flick simulation
+                const isFlick = mag > 1.0;
+                const suppression = isFlick ? 12 : 0;
+
+                // Update all preview elements
+                updatePreviewValues({
+                    rawX, rawY, rawZ,
+                    biasX, biasY, biasZ,
+                    outYaw, outPitch,
+                    stickX, stickY,
+                    magnitude: mag,
+                    angle: angle * 180 / Math.PI,
+                    isFlick,
+                    suppression,
+                    centerX: 128 + Math.sin(time * 0.01) * 2,
+                    centerY: 128 + Math.cos(time * 0.01) * 2,
+                    driftX: Math.sin(time * 0.01) * 2,
+                    driftY: Math.cos(time * 0.01) * 2,
+                    stillness: mag < 0.05,
+                    windowCount: Math.floor((time * 10) % 60)
+                });
+
+                animationId = requestAnimationFrame(animate);
+            }
+
+            animate();
+        }
+
+        function updatePreviewValues(v) {
+            // Sidebar preview
+            document.getElementById('rawX').textContent = v.rawX.toFixed(3);
+            document.getElementById('rawY').textContent = v.rawY.toFixed(3);
+            document.getElementById('rawZ').textContent = v.rawZ.toFixed(3);
+            document.getElementById('outYaw').textContent = v.outYaw.toFixed(3);
+            document.getElementById('outPitch').textContent = v.outPitch.toFixed(3);
+            document.getElementById('outStickX').textContent = v.stickX;
+            document.getElementById('outStickY').textContent = v.stickY;
+            document.getElementById('magnitudeVal').textContent = v.magnitude.toFixed(2);
+            document.getElementById('magnitudeFill').style.width = Math.min(100, v.magnitude * 100) + '%';
+            document.getElementById('directionNeedle').style.transform = `translate(-50%, -100%) rotate(${v.angle}deg)`;
+            document.getElementById('directionAngle').textContent = Math.round(v.angle) + '°';
+
+            // Main preview panel
+            document.getElementById('rawX2').textContent = v.rawX.toFixed(3);
+            document.getElementById('rawY2').textContent = v.rawY.toFixed(3);
+            document.getElementById('rawZ2').textContent = v.rawZ.toFixed(3);
+            document.getElementById('biasX').textContent = v.biasX.toFixed(3);
+            document.getElementById('biasY').textContent = v.biasY.toFixed(3);
+            document.getElementById('biasZ').textContent = v.biasZ.toFixed(3);
+            document.getElementById('outYaw2').textContent = v.outYaw.toFixed(3);
+            document.getElementById('outPitch2').textContent = v.outPitch.toFixed(3);
+            document.getElementById('outStickX2').textContent = v.stickX;
+            document.getElementById('outStickY2').textContent = v.stickY;
+            document.getElementById('magnitudeVal2').textContent = v.magnitude.toFixed(2);
+            document.getElementById('magnitudeFill2').style.width = Math.min(100, v.magnitude * 100) + '%';
+            document.getElementById('flickActive').textContent = v.isFlick ? 'YES' : 'No';
+            document.getElementById('flickActive').style.color = v.isFlick ? '#FF9800' : 'inherit';
+            document.getElementById('suppression').textContent = v.suppression;
+            document.getElementById('directionNeedle2').style.transform = `translate(-50%, -100%) rotate(${v.angle}deg)`;
+            document.getElementById('directionAngle2').textContent = Math.round(v.angle) + '°';
+            document.getElementById('centerX').textContent = v.centerX.toFixed(1);
+            document.getElementById('centerY').textContent = v.centerY.toFixed(1);
+            document.getElementById('driftX').textContent = v.driftX.toFixed(1);
+            document.getElementById('driftY').textContent = v.driftY.toFixed(1);
+            document.getElementById('stillness').textContent = v.stillness ? 'Yes ✓' : 'No';
+            document.getElementById('stillness').style.color = v.stillness ? '#4CAF50' : 'inherit';
+            document.getElementById('windowCount').textContent = v.windowCount + '/60';
+        }
+
+        // ==================== KEYBOARD/GAMEPAD NAV ====================
+        function setupKeyboardNav() {
+            document.addEventListener('keydown', (e) => {
+                const tabs = ['general', 'response', 'drift', 'flick', 'stick', 'binding', 'games', 'preview'];
+                const currentIndex = tabs.indexOf(currentTab);
+
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    let newIndex = currentIndex + (e.key === 'ArrowRight' ? 1 : -1);
+                    if (newIndex >= tabs.length) newIndex = 0;
+                    if (newIndex < 0) newIndex = tabs.length - 1;
+                    switchTab(tabs[newIndex]);
+                }
+            });
+        }
+
+        // ==================== UTILS ====================
+        function markUnsaved() {
+            hasUnsavedChanges = true;
+            document.getElementById('unsavedIndicator').style.display = 'inline';
+        }
+
+        function saveConfig() {
+            hasUnsavedChanges = false;
+            document.getElementById('unsavedIndicator').style.display = 'none';
+            showToast('Configuration saved to gyroaim.ini');
+        }
+
+        function reloadConfig() {
+            if (hasUnsavedChanges && !confirm('Unsaved changes will be lost. Reload anyway?')) return;
+            hasUnsavedChanges = false;
+            document.getElementById('unsavedIndicator').style.display = 'none';
+            showToast('Configuration reloaded from gyroaim.ini');
+        }
+
+        function showToast(message) {
+            // Create toast element
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                bottom: 60px;
+                left: 50%;
+                transform: translateX(-50%) translateY(100px);
+                background: var(--bg-panel);
+                border: 1px solid var(--accent-teal);
+                color: var(--accent-teal);
+                padding: 12px 24px;
+                border-radius: 8px;
+                font-size: 13px;
+                z-index: 1000;
+                animation: slideUp 0.3s ease forwards;
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideUp 0.3s ease reverse forwards';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        // Add toast animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideUp {
+                from { opacity: 0; transform: translateX(-50%) translateY(100px); }
+                to { opacity: 1; transform: translateX(-50%) translateY(0); }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Close modal on overlay click
+        document.getElementById('buttonPickerModal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeButtonPicker();
+        });
+    </script>
+</body>
+</html>
