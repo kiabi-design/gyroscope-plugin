@@ -123,6 +123,9 @@ jobs:
           name: goldhen-sdk
           path: GoldHEN_Plugins_SDK
 
+      - name: Fix toolchain binary permissions
+        run: chmod +x OpenOrbis/PS4Toolchain/bin/linux/create-fself
+
       - name: Build plugin
         env:
           OO_PS4_TOOLCHAIN: ${{ github.workspace }}/OpenOrbis/PS4Toolchain
