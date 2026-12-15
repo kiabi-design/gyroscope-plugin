@@ -52,8 +52,8 @@ jobs:
       - name: Build musl libc for FreeBSD target
         run: |
           # Build musl libc for x86_64-pc-freebsd12 to provide standard C headers
-          git clone --depth 1 https://github.com/mirror/musl
-          cd musl
+          curl -sL https://musl.libc.org/releases/musl-1.2.5.tar.gz | tar xz
+          cd musl-1.2.5
           mkdir -p build && cd build
           ../configure \
             --target=x86_64-pc-freebsd12 \
