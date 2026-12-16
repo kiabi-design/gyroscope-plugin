@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include <kernel.h>
 #include <libsysmodule.h>
 #include <pad.h>
