@@ -1,7 +1,10 @@
 #include "config_ui.h"
+#include "pad.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
 
 // Default gain curve (matches plugin)
 static const float kDefaultGainRates[] = {

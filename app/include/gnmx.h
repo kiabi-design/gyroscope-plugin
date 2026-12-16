@@ -189,10 +189,26 @@ struct Buffer;
 struct GraphicsPipeline;
 struct ComputePipeline;
 
+} // namespace Gnm
+
 // ============================================================================
 // GNMX namespace (helper library)
 // ============================================================================
 namespace Gnmx {
+
+// Bring Gnm types into scope
+using Gnm::Shader;
+using Gnm::Texture;
+using Gnm::Sampler;
+using Gnm::Buffer;
+using Gnm::GraphicsPipeline;
+using Gnm::ComputePipeline;
+using Gnm::TextureCreateParams;
+using Gnm::BufferCreateParams;
+using Gnm::SamplerCreateParams;
+using Gnm::Viewport;
+using Gnm::Scissor;
+using Gnm::Shader;
 
 // Result codes
 enum Result {
@@ -286,14 +302,9 @@ struct GraphicsPipelineCreateParams {
     uint32_t domainShaderSize;
 };
 
-// Forward declarations
+// Forward declarations for Gnmx-specific types
 class Device;
 class CommandBuffer;
-class Texture;
-class Buffer;
-class Sampler;
-class GraphicsPipeline;
-class ComputePipeline;
 class Fence;
 class Semaphore;
 class ConstantBuffer;

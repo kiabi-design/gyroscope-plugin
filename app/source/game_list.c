@@ -7,6 +7,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <kernel.h>
+#include <stdbool.h>
+#include <stdint.h>
 
 // Param.sfo parsing (simplified)
 static bool parse_param_sfo(const char* path, char* title, int title_len) {
@@ -71,7 +73,7 @@ bool game_list_scan(GameList* list) {
     // Initialize
     if (!list->games) {
         list->capacity = 32;
-        list->games = calloc(list->capacity, sizeof(GameInfo));
+        list->games = (GameInfo*)calloc(list->capacity, sizeof(GameInfo));
     }
     list->count = 0;
     list->selected = -1;
@@ -128,7 +130,7 @@ bool game_list_scan(GameList* list) {
             // Resize if needed
             if (list->count >= list->capacity) {
                 list->capacity *= 2;
-                list->games = realloc(list->games, list->capacity * sizeof(GameInfo));
+                list->games = (GameInfo*)realloc(list->games, list->capacity * sizeof(GameInfo));
             }
 
             GameInfo* g = &list->games[list->count++];
