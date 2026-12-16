@@ -33,6 +33,7 @@ jobs:
             make \
             git \
             python3 \
+            python3-pil \
             libpng-dev \
             zlib1g-dev \
             cmake \
@@ -40,7 +41,8 @@ jobs:
             libssl-dev \
             texinfo \
             bison \
-            flex
+            flex \
+            imagemagick
 
       - name: Download illusion0001 OpenOrbis Toolchain (for tools)
         id: toolchain-base
@@ -48,6 +50,27 @@ jobs:
           curl -sL https://github.com/illusion0001/OpenOrbis-PS4-Toolchain/releases/latest/download/toolchain.tar.gz | tar xz -C ./
           echo "path=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_OUTPUT
           ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain
+
+      - name: Download orbis-pub-cmd (for PKG/SFO creation)
+        run: |
+          curl -sL https://github.com/illusion0001/orbis-pub-cmd/releases/latest/download/orbis-pub-cmd-linux.tar.gz | tar xz -C $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/ 2>/dev/null || \
+          (mkdir -p $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux && \
+           curl -sL https://github.com/illusion0001/orbis-pub-cmd/releases/download/v1.0.0/orbis-pub-cmd-linux.tar.gz | tar xz -C $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/)
+          chmod +x $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/orbis-pub-pkg $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/orbis-pub-sfo 2>/dev/null || true
+          ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/
+
+      - name: Setup OpenOrbis keys for PKG signing
+        run: |
+          mkdir -p $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys
+          # Generate dummy keys for homebrew PKG (not for retail)
+          # In practice, homebrew PKGs use debug/fake keys
+          if [ ! -f $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys/pub.ssl ]; then
+            openssl genrsa -out $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys/priv.pem 2048 2>/dev/null
+            openssl rsa -in $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys/priv.pem -pubout -out $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys/pub.ssl 2>/dev/null
+            # Create the key structure orbis-pub-pkg expects
+            cp $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys/priv.pem $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys/00000000000000000000000000000000.key 2>/dev/null || true
+          fi
+          ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/keys/
 
       - name: Build musl libc for FreeBSD target
         run: |
@@ -206,6 +229,8 @@ jobs:
         run: |
           ls -la app/build/app*/gyro_config.prx
           file app/build/app*/gyro_config.prx
+          ls -la app/build/pkg*/gyro_config.pkg 2>/dev/null || echo "PKG not found"
+          file app/build/pkg*/gyro_config.pkg 2>/dev/null || true
 
       - name: Upload app artifact (release)
         if: env.BUILD_TYPE == 'release'
@@ -221,6 +246,22 @@ jobs:
         with:
           name: gyro_config-prx-debug
           path: app/build/app_debug/gyro_config.prx
+          retention-days: 30
+
+      - name: Upload PKG artifact (release)
+        if: env.BUILD_TYPE == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyro_config-pkg-release
+          path: app/build/pkg_final/gyro_config.pkg
+          retention-days: 30
+
+      - name: Upload PKG artifact (debug)
+        if: env.BUILD_TYPE == 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gyro_config-pkg-debug
+          path: app/build/pkg_debug/gyro_config.pkg
           retention-days: 30
 
   # Combined release artifacts
@@ -242,11 +283,17 @@ jobs:
           name: gyro_config-prx-release
           path: release/
 
+      - name: Download PKG artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: gyro_config-pkg-release
+          path: release/
+
       - name: Create release zip
         run: |
           cd release
           VERSION=$(date +%Y%m%d)
-          zip -r gyro-aim-${VERSION}.zip gyro_aim.prx gyro_config.prx
+          zip -r gyro-aim-${VERSION}.zip gyro_aim.prx gyro_config.prx gyro_config.pkg
 
       - name: Upload release package
         uses: actions/upload-artifact@v4

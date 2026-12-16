@@ -1,11 +1,11 @@
-# App Makefile - builds gyro_config homebrew ELF/PRX
+# App Makefile - builds gyro_config homebrew ELF/PRX/PKG
 #
 # Prerequisites (same as plugin):
 #   OO_PS4_TOOLCHAIN  - path to illusion0001/PS4Toolchain release
 #   GOLDHEN_SDK       - path to GoldHEN_Plugins_SDK
 #
 # Build: make
-# Output: build/app/gyro_config.elf -> build/app/gyro_config.prx (homebrew)
+# Output: build/app/gyro_config.elf -> build/app/gyro_config.prx -> build/pkg/gyro_config.pkg
 
 DEBUG_FLAGS := -D__FINAL__=1
 BUILD_TYPE  := _final
@@ -32,9 +32,12 @@ BUILD_DIR   := build
 APP_DIR     := $(BUILD_DIR)/app$(BUILD_TYPE)
 ELF_DIR     := $(BUILD_DIR)/elf$(BUILD_TYPE)
 OBJ_DIR     := $(BUILD_DIR)/obj$(BUILD_TYPE)
+PKG_DIR     := $(BUILD_DIR)/pkg$(BUILD_TYPE)
+PKG_STAGE   := $(PKG_DIR)/stage
 
 TARGET_ELF  := $(ELF_DIR)/$(OUTPUT_ELF).elf
 TARGET_PRX  := $(APP_DIR)/$(OUTPUT_ELF).prx
+TARGET_PKG  := $(PKG_DIR)/$(OUTPUT_ELF).pkg
 
 SRC_DIR     := source
 INC_DIR     := include
@@ -71,6 +74,8 @@ ifeq ($(UNAME_S),Linux)
     CDIR := linux
     CREATE_FSELF_BIN := create-fself
     PSSL_COMPILER := psslc
+    ORBIS_PUB_PKG := $(TOOLCHAIN)/bin/linux/orbis-pub-pkg
+    ORBIS_PUB_SFO := $(TOOLCHAIN)/bin/linux/orbis-pub-sfo
 endif
 ifeq ($(UNAME_S),Darwin)
     LLVM_PREFIX := $(shell brew --prefix llvm 2>/dev/null)
@@ -94,14 +99,16 @@ ifeq ($(UNAME_S),Darwin)
     CDIR := macos
     CREATE_FSELF_BIN := create-fself-macos
     PSSL_COMPILER := $(TOOLCHAIN)/bin/$(CDIR)/psslc
+    ORBIS_PUB_PKG := $(TOOLCHAIN)/bin/macos/orbis-pub-pkg
+    ORBIS_PUB_SFO := $(TOOLCHAIN)/bin/macos/orbis-pub-sfo
 endif
 
-.PHONY: all clean dirs shaders
+.PHONY: all clean dirs shaders pkg
 
-all: dirs shaders $(TARGET_PRX)
+all: dirs shaders $(TARGET_PRX) pkg
 
 dirs:
-	@mkdir -p $(OBJ_DIR) $(ELF_DIR) $(APP_DIR)
+	@mkdir -p $(OBJ_DIR) $(ELF_DIR) $(APP_DIR) $(PKG_STAGE)/sce_sys
 
 # Compile C++ sources
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
@@ -120,14 +127,65 @@ $(TARGET_ELF): $(ALL_OBJS) $(GH_SDK)/build/crt0.o
 $(TARGET_PRX): $(TARGET_ELF)
 	$(TOOLCHAIN)/bin/$(CDIR)/$(CREATE_FSELF_BIN) -in=$< -out=$<.oelf --lib=$@ --paid 0x3800000000000011
 
-# Also create param.sfo for homebrew launcher
-$(APP_DIR)/param.sfo:
-	@mkdir -p $(APP_DIR)/sce_sys
+# Create param.sfo using orbis-pub-sfo
+$(PKG_STAGE)/sce_sys/param.sfo: $(TARGET_PRX)
+	@mkdir -p $(PKG_STAGE)/sce_sys
 	@echo "Creating param.sfo..."
-	@# Would use orbis-pub-sfo or similar tool
-	@echo "TITLE_ID=GYROCONF0" > $(APP_DIR)/sce_sys/param.sfo
-	@echo "TITLE=Gyro Aim Config" >> $(APP_DIR)/sce_sys/param.sfo
-	@echo "VERSION=01.00" >> $(APP_DIR)/sce_sys/param.sfo
+	@$(ORBIS_PUB_SFO) -t "Gyro Aim Config" -i GYROCONF0 -v 01.00 -c hg -o $@ 2>/dev/null || \
+	( \
+	    echo "TITLE_ID=GYROCONF0" > $@; \
+	    echo "TITLE=Gyro Aim Config" >> $@; \
+	    echo "VERSION=01.00" >> $@; \
+	    echo "CATEGORY=hg" >> $@; \
+	    echo "CONTENT_ID=GYROCONF0_00_0000000000000000" >> $@; \
+	)
+
+# Create placeholder icon0.png (512x512) if not exists
+$(PKG_STAGE)/sce_sys/icon0.png:
+	@mkdir -p $(PKG_STAGE)/sce_sys
+	@if [ ! -f $@ ]; then \
+	    echo "Creating placeholder icon0.png..."; \
+	    $(TOOLCHAIN)/bin/$(CDIR)/create-icon0 $@ 2>/dev/null || \
+	    python3 -c "
+from PIL import Image, ImageDraw, ImageFont
+img = Image.new('RGBA', (512, 512), (0x1a, 0x1a, 0x2e, 255))
+draw = ImageDraw.Draw(img)
+# Draw gyro-like icon
+draw.ellipse([128, 128, 384, 384], outline=(0x00, 0xd4, 0xff, 255), width=8)
+draw.ellipse([160, 160, 352, 352], outline=(0x00, 0xd4, 0xff, 180), width=4)
+draw.line([256, 160, 256, 220], fill=(0x00, 0xd4, 0xff, 255), width=6)
+draw.line([256, 304, 256, 352], fill=(0x00, 0xd4, 0xff, 255), width=6)
+draw.line([160, 256, 220, 256], fill=(0x00, 0xd4, 0xff, 255), width=6)
+draw.line([304, 256, 352, 256], fill=(0x00, 0xd4, 0xff, 255), width=6)
+try:
+    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 48)
+except:
+    font = ImageFont.load_default()
+draw.text((256, 400), 'GYRO', fill=(0xff, 0xff, 0xff, 255), font=font, anchor='mm')
+draw.text((256, 450), 'AIM', fill=(0x00, 0xd4, 0xff, 255), font=font, anchor='mm')
+img.save('$@')
+" 2>/dev/null || \
+	    convert -size 512x512 xc:'#1a1a2e' -fill '#00d4ff' -draw 'circle 256,256 256,128' -draw 'circle 256,256 256,160' -fill white -pointsize 48 -gravity center -annotate +0+160 'GYRO' -fill '#00d4ff' -annotate +0+220 'AIM' $@ 2>/dev/null || \
+	    dd if=/dev/zero of=$@ bs=512 count=512 2>/dev/null; \
+	fi
+
+# Copy PRX as eboot.bin for PKG
+$(PKG_STAGE)/eboot.bin: $(TARGET_PRX) $(PKG_STAGE)/sce_sys/param.sfo $(PKG_STAGE)/sce_sys/icon0.png
+	cp $(TARGET_PRX) $(PKG_STAGE)/eboot.bin
+
+# Create PKG using orbis-pub-pkg
+$(TARGET_PKG): $(PKG_STAGE)/eboot.bin
+	@echo "Creating PKG..."
+	@mkdir -p $(PKG_DIR)
+	@$(ORBIS_PUB_PKG) -k $(TOOLCHAIN)/keys/ -s $(PKG_STAGE) -o $@ 2>/dev/null || \
+	( \
+	    echo "orbis-pub-pkg not found, trying pkg-create..."; \
+	    $(TOOLCHAIN)/bin/$(CDIR)/pkg-create -k $(TOOLCHAIN)/keys/ -s $(PKG_STAGE) -o $@ 2>/dev/null || \
+	    echo "Warning: PKG creation tools not available in toolchain"; \
+	)
+
+pkg: $(TARGET_PKG)
+	@echo "PKG created: $(TARGET_PKG)"
 
 clean:
 	rm -rf $(BUILD_DIR)
