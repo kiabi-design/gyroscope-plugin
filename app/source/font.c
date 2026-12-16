@@ -99,7 +99,9 @@ bool font_init(FontAtlas* atlas, const char* ttf_path, float size_px, int atlas_
 
         if (gw <= 0 || gh <= 0) {
             // Empty glyph (space, etc.)
-            atlas->glyphs[c].advance = stbtt_GetGlyphHMetrics(&font, glyph_index, NULL, NULL) * scale;
+            int advance_int, lsb_int;
+            stbtt_GetGlyphHMetrics(&font, glyph_index, &advance_int, &lsb_int);
+            atlas->glyphs[c].advance = (float)advance_int * scale;
             atlas->glyphs[c].width = 0;
             atlas->glyphs[c].height = 0;
             continue;
@@ -139,10 +141,9 @@ bool font_init(FontAtlas* atlas, const char* ttf_path, float size_px, int atlas_
         free(temp_bitmap);
 
         // Store glyph metrics
-        float advance;
-        int lsb;
-        stbtt_GetGlyphHMetrics(&font, glyph_index, &advance, &lsb);
-        advance *= scale;
+        int advance_int, lsb_int;
+        stbtt_GetGlyphHMetrics(&font, glyph_index, &advance_int, &lsb_int);
+        float advance = (float)advance_int * scale;
 
         atlas->glyphs[c].u0 = (float)(pen_x + padding) / atlas_w;
         atlas->glyphs[c].v0 = (float)(pen_y + padding) / atlas_h;
