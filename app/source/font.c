@@ -6,6 +6,11 @@
 #include <math.h>
 #include <stdint.h>
 
+// GNM/GNMX includes (PS4 SDK)
+#include <gnmx.h>
+#include <gnmx/texture.h>
+#include <gnmx/sampler.h>
+
 // stb_truetype for font rasterization
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"

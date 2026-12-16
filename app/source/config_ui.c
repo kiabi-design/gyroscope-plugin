@@ -1,5 +1,5 @@
 #include "config_ui.h"
-#include "pad.h"
+#include <pad.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
