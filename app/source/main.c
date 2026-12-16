@@ -139,7 +139,7 @@ int main(int argc, char* argv[]) {
         ui_begin(&g_ui, &input, dt);
 
         // Handle quit (Options button)
-        if (input.btn_options && !input.prev.btn_options) {
+        if (input.btn_options && input.prev && !input.prev->btn_options) {
             if (g_unsaved_changes) {
                 // Show confirmation dialog (simplified - just quit for now)
             }
@@ -199,7 +199,31 @@ void read_pad_input(UIInput* input) {
     // Copy previous state for edge detection
     static UIInput prev_input = {0};
     input->prev = &prev_input;
-    *prev_input = *input;
+    prev_input->btn_up = input->btn_up;
+    prev_input->btn_down = input->btn_down;
+    prev_input->btn_left = input->btn_left;
+    prev_input->btn_right = input->btn_right;
+    prev_input->btn_cross = input->btn_cross;
+    prev_input->btn_circle = input->btn_circle;
+    prev_input->btn_square = input->btn_square;
+    prev_input->btn_triangle = input->btn_triangle;
+    prev_input->btn_l1 = input->btn_l1;
+    prev_input->btn_r1 = input->btn_r1;
+    prev_input->btn_l2 = input->btn_l2;
+    prev_input->btn_r2 = input->btn_r2;
+    prev_input->btn_l3 = input->btn_l3;
+    prev_input->btn_r3 = input->btn_r3;
+    prev_input->btn_touchpad = input->btn_touchpad;
+    prev_input->btn_options = input->btn_options;
+    prev_input->lx = input->lx;
+    prev_input->ly = input->ly;
+    prev_input->rx = input->rx;
+    prev_input->ry = input->ry;
+    prev_input->l2_analog = input->l2_analog;
+    prev_input->r2_analog = input->r2_analog;
+    prev_input->touch_x = input->touch_x;
+    prev_input->touch_y = input->touch_y;
+    prev_input->touch_active = input->touch_active;
     memset(input, 0, sizeof(UIInput));
 
     // Read DS4 state
@@ -452,7 +476,7 @@ void render_games_tab() {
             if (g_ui.input.touch_x >= item.x && g_ui.input.touch_x <= item.x + item.w &&
                 g_ui.input.touch_y >= item.y && g_ui.input.touch_y <= item.y + item.h) {
                 g_ui.hot_widget = 1000 + i;
-                if (!g_ui.input.prev.touch_active) {
+                if (!g_ui.input.prev || !g_ui.input.prev->touch_active) {
                     g_games.selected = i;
                 }
             }
@@ -552,7 +576,7 @@ void render_button_picker() {
             if (g_ui.input.touch_x >= btn.x && g_ui.input.touch_x <= btn.x + btn.w &&
                 g_ui.input.touch_y >= btn.y && g_ui.input.touch_y <= btn.y + btn.h) {
                 g_ui.hot_widget = 2000 + i;
-                if (!g_ui.input.prev.touch_active) {
+                if (!g_ui.input.prev || !g_ui.input.prev->touch_active) {
                     if (sel) selected_button_mask &= ~button_masks[i];
                     else selected_button_mask |= button_masks[i];
                 }
