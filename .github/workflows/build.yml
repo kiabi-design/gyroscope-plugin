@@ -51,9 +51,15 @@ jobs:
           echo "path=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_OUTPUT
           ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain
 
+      - name: Checkout orbis-pub-cmd
+        uses: actions/checkout@v4
+        with:
+          repository: illusion0001/orbis-pub-cmd
+          path: orbis-pub-cmd
+          token: ${{ github.token }}
+
       - name: Build orbis-pub-cmd (for PKG/SFO creation)
         run: |
-          git clone --depth 1 https://github.com/illusion0001/orbis-pub-cmd
           cd orbis-pub-cmd
           mkdir build && cd build
           cmake .. -DCMAKE_BUILD_TYPE=Release
