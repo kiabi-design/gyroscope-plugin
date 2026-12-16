@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-int sceKernelGetProcessTime(uint64_t* time);
+uint64_t sceKernelGetProcessTime(void);
 int sceKernelSendNotificationRequest(uint32_t type, const void* request, size_t size, int blocking);
 int sceKernelUsleep(uint64_t usec);
 int sceKernelNanosleep(const void* req, void* rem);

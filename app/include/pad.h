@@ -41,16 +41,27 @@
 #define SCE_PAD_ANALOG_SQUARE        11
 
 // ScePadData structure (matching PS4 SDK)
+typedef struct ScePadStick {
+    uint8_t x;
+    uint8_t y;
+} ScePadStick;
+
+typedef struct ScePadTouch {
+    uint8_t active;
+    uint16_t x;
+    uint16_t y;
+    uint8_t reserved[6];
+} ScePadTouch;
+
 typedef struct ScePadData {
     uint32_t buttons;
-    uint8_t  leftStickX;
-    uint8_t  leftStickY;
-    uint8_t  rightStickX;
-    uint8_t  rightStickY;
+    ScePadStick leftStick;
+    ScePadStick rightStick;
     uint8_t  analogButtons[12];
     int16_t  angularVelocity[3];
     int16_t  acceleration[3];
     uint8_t  connected;
+    ScePadTouch touch[2];
     uint8_t  reserved[7];
 } ScePadData;
 

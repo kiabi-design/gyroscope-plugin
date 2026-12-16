@@ -1,6 +1,7 @@
 #include "gyro_preview.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <math.h>
 #include <kernel.h>
 #include <pad.h>
@@ -129,9 +130,9 @@ void gyro_preview_update(GyroPreviewState* state, const GyroProfile* profile, fl
     scePadReadState(0, &pad);
 
     // Raw gyro (rad/s) - DS4 returns in some units, convert
-    state->raw[0] = pad.angularVelocity.x * 0.001f;  // pitch
-    state->raw[1] = pad.angularVelocity.y * 0.001f;  // yaw
-    state->raw[2] = pad.angularVelocity.z * 0.001f;  // roll
+    state->raw[0] = pad.angularVelocity[0] * 0.001f;  // pitch
+    state->raw[1] = pad.angularVelocity[1] * 0.001f;  // yaw
+    state->raw[2] = pad.angularVelocity[2] * 0.001f;  // roll
 
     // NaN/Inf check
     for (int i = 0; i < 3; i++) {

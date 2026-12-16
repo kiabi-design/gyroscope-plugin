@@ -20,7 +20,7 @@ static IniEntry* parse_ini(const char* path, int* count) {
     long size = ftell(f);
     fseek(f, 0, SEEK_SET);
 
-    char* buf = malloc(size + 1);
+    char* buf = (char*)malloc(size + 1);
     fread(buf, 1, size, f);
     buf[size] = 0;
     fclose(f);
@@ -29,7 +29,7 @@ static IniEntry* parse_ini(const char* path, int* count) {
     int lines = 1;
     for (int i = 0; i < size; i++) if (buf[i] == '\n') lines++;
 
-    IniEntry* entries = calloc(lines, sizeof(IniEntry));
+    IniEntry* entries = (IniEntry*)calloc(lines, sizeof(IniEntry));
     *count = 0;
 
     char current_section[64] = "default";
@@ -255,7 +255,7 @@ bool ini_save(const char* path, const char* section, const GyroProfile* profile)
     int count = 0;
     IniEntry* entries = parse_ini(path, &count);
     if (!entries) {
-        entries = calloc(200, sizeof(IniEntry));
+        entries = (IniEntry*)calloc(200, sizeof(IniEntry));
         count = 0;
     }
 
