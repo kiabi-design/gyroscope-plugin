@@ -45,9 +45,9 @@ LIBS := -lSceLibcInternal -lSceGnmDriver -lScePad -lSceSysmodule -lSceVideoOut -
 
 EXTRAFLAGS := $(DEBUG_FLAGS) -D__USE_PRINTF__ -DPLUGIN_PLATFORM_PS4 -O2 -Wall -fcolor-diagnostics
 
-# C sources
-CFILES := $(wildcard $(SRC_DIR)/*.c)
-OBJS   := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(CFILES))
+# C++ sources (app uses C++ GNM/GNMX API)
+CPPFILES := $(wildcard $(SRC_DIR)/*.c)
+OBJS     := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(CPPFILES))
 
 # Shader compilation (psslc produces .o files)
 SHADER_SRCS := $(wildcard $(SHADER_DIR)/*.pssl)
@@ -55,16 +55,18 @@ SHADER_OBJS := $(patsubst $(SHADER_DIR)/%.pssl,$(OBJ_DIR)/%.o,$(SHADER_SRCS))
 
 ALL_OBJS := $(OBJS) $(SHADER_OBJS)
 
-CFLAGS  := $(EXTRAFLAGS) --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
-           -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include \
-           -I$(GH_SDK)/include -I$(INC_DIR) -I../shared
+# C++ flags - GNM/GNMX is C++ only
+CXXFLAGS := $(EXTRAFLAGS) --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
+            -std=c++17 -fno-exceptions -fno-rtti \
+            -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include \
+            -I$(GH_SDK)/include -I$(INC_DIR) -I../shared
 
 LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x -e _start --eh-frame-hdr \
            -L$(TOOLCHAIN)/lib -L$(GH_SDK) $(LIBS)
 
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Linux)
-    CC   := clang
+    CXX  := clang++
     LD   := ld.lld
     CDIR := linux
     CREATE_FSELF_BIN := create-fself
@@ -73,7 +75,7 @@ endif
 ifeq ($(UNAME_S),Darwin)
     LLVM_PREFIX := $(shell brew --prefix llvm 2>/dev/null)
     ifeq ($(LLVM_PREFIX),)
-        ifneq ($(wildcard /opt/homebrew/opt/llvm/bin/clang),)
+        ifneq ($(wildcard /opt/homebrew/opt/llvm/bin/clang++),)
             LLVM_PREFIX := /opt/homebrew/opt/llvm
         else
             LLVM_PREFIX := /usr/local/opt/llvm
@@ -87,7 +89,7 @@ ifeq ($(UNAME_S),Darwin)
             LLD_PREFIX := /usr/local/opt/lld
         endif
     endif
-    CC   := $(LLVM_PREFIX)/bin/clang
+    CXX  := $(LLVM_PREFIX)/bin/clang++
     LD   := $(LLD_PREFIX)/bin/ld.lld
     CDIR := macos
     CREATE_FSELF_BIN := create-fself-macos
@@ -101,9 +103,9 @@ all: dirs shaders $(TARGET_PRX)
 dirs:
 	@mkdir -p $(OBJ_DIR) $(ELF_DIR) $(APP_DIR)
 
-# Compile C sources
+# Compile C++ sources
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
-	$(CC) $(CFLAGS) -o $@ $<
+	$(CXX) $(CXXFLAGS) -o $@ $<
 
 # Compile PSSL shaders to object files
 $(OBJ_DIR)/%.o: $(SHADER_DIR)/%.pssl
