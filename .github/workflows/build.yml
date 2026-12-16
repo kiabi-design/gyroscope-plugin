@@ -51,12 +51,16 @@ jobs:
           echo "path=$GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain" >> $GITHUB_OUTPUT
           ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain
 
-      - name: Download orbis-pub-cmd (for PKG/SFO creation)
+      - name: Build orbis-pub-cmd (for PKG/SFO creation)
         run: |
-          curl -sL https://github.com/illusion0001/orbis-pub-cmd/releases/latest/download/orbis-pub-cmd-linux.tar.gz | tar xz -C $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/ 2>/dev/null || \
-          (mkdir -p $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux && \
-           curl -sL https://github.com/illusion0001/orbis-pub-cmd/releases/download/v1.0.0/orbis-pub-cmd-linux.tar.gz | tar xz -C $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/)
-          chmod +x $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/orbis-pub-pkg $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/orbis-pub-sfo 2>/dev/null || true
+          git clone --depth 1 https://github.com/illusion0001/orbis-pub-cmd
+          cd orbis-pub-cmd
+          mkdir build && cd build
+          cmake .. -DCMAKE_BUILD_TYPE=Release
+          make -j$(nproc)
+          mkdir -p $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux
+          cp orbis-pub-pkg orbis-pub-sfo $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/
+          chmod +x $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/orbis-pub-pkg $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/orbis-pub-sfo
           ls -la $GITHUB_WORKSPACE/OpenOrbis/PS4Toolchain/bin/linux/
 
       - name: Setup OpenOrbis keys for PKG signing
