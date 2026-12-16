@@ -57,7 +57,7 @@ extern "C" {
 int sceVideoOutOpen(uint32_t bus, uint32_t index, uint32_t config);
 int sceVideoOutClose(int handle);
 int sceVideoOutSetFlipRate(int handle, uint32_t flipRate);
-int sceVideoOutRegisterBuffers(int handle, const SceVideoOutBuffer* buffers, uint32_t count, uint32_t flipMode, void** bufferId);
+int sceVideoOutRegisterBuffers(int handle, const SceVideoOutBuffer* buffers, uint32_t count, uint32_t flipMode, uint32_t* bufferId);
 int sceVideoOutFlip(int handle, uint32_t bufferId, SceVideoOutFlipStatus* status);
 int sceVideoOutGetFlipStatus(int handle, SceVideoOutFlipStatus* status);
 int sceVideoOutWaitVblank(int handle);

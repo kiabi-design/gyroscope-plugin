@@ -359,7 +359,7 @@ void SubmitCommandBuffer(void* queue, void* buffer, void* fence = nullptr, void*
 // Render state
 void SetGraphicsPipeline(void* buffer, void* pipeline);
 void SetComputePipeline(void* buffer, void* pipeline);
-void SetRenderTarget(void* buffer, uint32_t index, void* texture);
+void SetRenderTarget(void* buffer, void* colorTarget, void* depthTarget);
 void SetRenderTargets(void* buffer, uint32_t count, void** textures, void* depthStencil);
 void SetViewport(void* buffer, const Viewport* viewport);
 void SetScissor(void* buffer, const Scissor* scissor);
@@ -376,7 +376,7 @@ void DrawInstanced(void* buffer, uint32_t vertexCount, uint32_t instanceCount, u
 void DrawIndexedInstanced(void* buffer, uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance);
 
 // Clear commands
-void ClearRenderTarget(void* buffer, void* texture, const float color[4]);
+void ClearRenderTarget(void* buffer, void* texture, float r, float g, float b, float a);
 void ClearDepthStencil(void* buffer, void* texture, float depth, uint32_t stencil);
 
 // Shader parsing
