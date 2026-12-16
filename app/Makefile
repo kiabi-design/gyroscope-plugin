@@ -146,25 +146,7 @@ $(PKG_STAGE)/sce_sys/icon0.png:
 	@if [ ! -f $@ ]; then \
 	    echo "Creating placeholder icon0.png..."; \
 	    $(TOOLCHAIN)/bin/$(CDIR)/create-icon0 $@ 2>/dev/null || \
-	    python3 -c "
-from PIL import Image, ImageDraw, ImageFont
-img = Image.new('RGBA', (512, 512), (0x1a, 0x1a, 0x2e, 255))
-draw = ImageDraw.Draw(img)
-# Draw gyro-like icon
-draw.ellipse([128, 128, 384, 384], outline=(0x00, 0xd4, 0xff, 255), width=8)
-draw.ellipse([160, 160, 352, 352], outline=(0x00, 0xd4, 0xff, 180), width=4)
-draw.line([256, 160, 256, 220], fill=(0x00, 0xd4, 0xff, 255), width=6)
-draw.line([256, 304, 256, 352], fill=(0x00, 0xd4, 0xff, 255), width=6)
-draw.line([160, 256, 220, 256], fill=(0x00, 0xd4, 0xff, 255), width=6)
-draw.line([304, 256, 352, 256], fill=(0x00, 0xd4, 0xff, 255), width=6)
-try:
-    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 48)
-except:
-    font = ImageFont.load_default()
-draw.text((256, 400), 'GYRO', fill=(0xff, 0xff, 0xff, 255), font=font, anchor='mm')
-draw.text((256, 450), 'AIM', fill=(0x00, 0xd4, 0xff, 255), font=font, anchor='mm')
-img.save('$@')
-" 2>/dev/null || \
+	    python3 $(CURDIR)/scripts/gen_icon.py $@ 2>/dev/null || \
 	    convert -size 512x512 xc:'#1a1a2e' -fill '#00d4ff' -draw 'circle 256,256 256,128' -draw 'circle 256,256 256,160' -fill white -pointsize 48 -gravity center -annotate +0+160 'GYRO' -fill '#00d4ff' -annotate +0+220 'AIM' $@ 2>/dev/null || \
 	    dd if=/dev/zero of=$@ bs=512 count=512 2>/dev/null; \
 	fi
