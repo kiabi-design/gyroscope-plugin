@@ -27,6 +27,16 @@
 #include <video_out.h>
 #include <pad.h>
 
+// Type casts for real SDK compatibility
+#define DEVICE_PTR(p)       ((sce::Gnmx::Device*)(p))
+#define CMD_BUFFER_PTR(p)   ((sce::Gnmx::CommandBuffer*)(p))
+#define TEXTURE_PTR(p)      ((sce::Gnmx::Texture*)(p))
+#define BUFFER_PTR(p)       ((sce::Gnmx::Buffer*)(p))
+#define SAMPLER_PTR(p)      ((sce::Gnmx::Sampler*)(p))
+#define GRAPHICS_PIPELINE_PTR(p) ((sce::Gnmx::GraphicsPipeline*)(p))
+#define FENCE_PTR(p)        ((sce::Gnmx::Fence*)(p))
+#define SEMAPHORE_PTR(p)    ((sce::Gnmx::Semaphore*)(p))
+
 // Simple linear allocator for GNMX resources
 static uint8_t* g_garlic_heap = NULL;
 static uint8_t* g_onion_heap = NULL;
@@ -86,22 +96,22 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
     device_params.onionHeapSize = ONION_HEAP_SIZE;
     device_params.flags = 0;
 
-    sce::Gnmx::Result result = sce::Gnmx::CreateDevice(&device_params, &ctx->device);
+    sce::Gnmx::Result result = sce::Gnmx::CreateDevice(&device_params, (void**)&ctx->device);
     if (result != sce::Gnmx::kResultOk) {
         printf("Failed to create GNMX device: %d\n", result);
         return false;
     }
 
     // Get graphics queue
-    ctx->graphics_queue = sce::Gnmx::GetGraphicsQueue(ctx->device);
-    ctx->compute_queue = sce::Gnmx::GetComputeQueue(ctx->device);
+    ctx->graphics_queue = sce::Gnmx::GetGraphicsQueue(DEVICE_PTR(ctx->device));
+    ctx->compute_queue = sce::Gnmx::GetComputeQueue(DEVICE_PTR(ctx->device));
 
     // Create command buffers (triple buffered)
     for (int i = 0; i < 3; i++) {
         sce::Gnmx::CommandBufferCreateParams cb_params = {};
         cb_params.queueType = sce::Gnmx::kQueueTypeGraphics;
         cb_params.commandBufferSize = 64 * 1024 * 1024;  // 64 MB per buffer
-        result = sce::Gnmx::CreateCommandBuffer(&cb_params, &ctx->cmd_buffers[i]);
+        result = sce::Gnmx::CreateCommandBuffer(&cb_params, (void**)&ctx->cmd_buffers[i]);
         if (result != sce::Gnmx::kResultOk) {
             printf("Failed to create command buffer %d: %d\n", i, result);
             return false;
@@ -124,11 +134,15 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
         buffer.address = buffer_mem;
         buffer.pitch = width * 4;
 
-        result = sceVideoOutRegisterBuffers(0, &buffer, 1, SCE_VIDEO_OUT_FLIP_MODE_VSYNC, &ctx->render_targets[i]);
-        if (result != SCE_OK) {
+        // Note: sceVideoOutRegisterBuffers returns buffer ID in 5th param
+        // We cast void** to uint32_t* for the real SDK
+        uint32_t buffer_id = 0;
+        result = (sce::Gnmx::Result)sceVideoOutRegisterBuffers(0, &buffer, 1, SCE_VIDEO_OUT_FLIP_MODE_VSYNC, &buffer_id);
+        if (result != sce::Gnmx::kResultOk) {
             printf("Failed to register video buffer %d: 0x%x\n", i, result);
             return false;
         }
+        ctx->render_targets[i] = (void*)(uintptr_t)buffer_id;  // Store buffer ID
 
         // Create GNM texture from buffer
         sce::Gnm::TextureCreateParams tex_params = {};
@@ -141,7 +155,7 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
         tex_params.baseAddress = buffer_mem;
         tex_params.baseAddressHi = 0;
 
-        result = sce::Gnmx::CreateTexture(&tex_params, &ctx->render_targets[i]);
+        result = sce::Gnmx::CreateTexture(&tex_params, (void**)&ctx->render_targets[i]);
         if (result != sce::Gnmx::kResultOk) {
             printf("Failed to create render target texture %d: %d\n", i, result);
             return false;
@@ -158,7 +172,7 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
         depth_params.tiling = sce::Gnm::kTilingModeDepthStencil;
         depth_params.flags = sce::Gnm::kResourceFlagDepthStencilTarget;
 
-        result = sce::Gnmx::CreateTexture(&depth_params, &ctx->depth_targets[i]);
+        result = sce::Gnmx::CreateTexture(&depth_params, (void**)&ctx->depth_targets[i]);
         if (result != sce::Gnmx::kResultOk) {
             printf("Failed to create depth target %d: %d\n", i, result);
             return false;
@@ -183,7 +197,7 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
     pipeline_params.renderTargetFormats[0] = sce::Gnm::kDataFormatB8G8R8A8UnormSrgb;
     pipeline_params.depthStencilFormat = sce::Gnm::kDataFormatD24UnormS8Uint;
 
-    result = sce::Gnmx::CreateGraphicsPipeline(&pipeline_params, &ctx->ui_pipeline);
+    result = sce::Gnmx::CreateGraphicsPipeline(&pipeline_params, (void**)&ctx->ui_pipeline);
     if (result != sce::Gnmx::kResultOk) {
         printf("Failed to create UI pipeline: %d\n", result);
         return false;
@@ -192,7 +206,7 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
     // Text pipeline (same but with different shader)
     pipeline_params.vs = &text_vs;
     pipeline_params.ps = &text_fs;
-    result = sce::Gnmx::CreateGraphicsPipeline(&pipeline_params, &ctx->text_pipeline);
+    result = sce::Gnmx::CreateGraphicsPipeline(&pipeline_params, (void**)&ctx->text_pipeline);
     if (result != sce::Gnmx::kResultOk) {
         printf("Failed to create text pipeline: %d\n", result);
         return false;
@@ -203,7 +217,7 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
     cb_params.size = 64 * 1024;  // 64 KB
     cb_params.type = sce::Gnm::kBufferTypeConstant;
     cb_params.alignment = 256;
-    result = sce::Gnmx::CreateBuffer(&cb_params, &ctx->view_proj_buffer);
+    result = sce::Gnmx::CreateBuffer(&cb_params, (void**)&ctx->view_proj_buffer);
     if (result != sce::Gnmx::kResultOk) {
         printf("Failed to create view-proj buffer: %d\n", result);
         return false;
@@ -223,7 +237,7 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
     font_tex_params.baseAddress = font_data;
     font_tex_params.baseAddressHi = 0;
 
-    result = sce::Gnmx::CreateTexture(&font_tex_params, &ctx->font_atlas_texture);
+    result = sce::Gnmx::CreateTexture(&font_tex_params, (void**)&ctx->font_atlas_texture);
     if (result != sce::Gnmx::kResultOk) {
         printf("Failed to create font atlas: %d\n", result);
         return false;
@@ -235,7 +249,7 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
     samp_params.addressModeU = sce::Gnm::kAddressModeClamp;
     samp_params.addressModeV = sce::Gnm::kAddressModeClamp;
     samp_params.addressModeW = sce::Gnm::kAddressModeClamp;
-    result = sce::Gnmx::CreateSampler(&samp_params, &ctx->font_atlas_sampler);
+    result = sce::Gnmx::CreateSampler(&samp_params, (void**)&ctx->font_atlas_sampler);
     if (result != sce::Gnmx::kResultOk) {
         printf("Failed to create font sampler: %d\n", result);
         return false;
@@ -245,14 +259,14 @@ bool gnmx_init(GnmxContext* ctx, uint32_t width, uint32_t height) {
     for (int i = 0; i < 3; i++) {
         sce::Gnmx::FenceCreateParams fence_params = {};
         fence_params.initialValue = 0;
-        result = sce::Gnmx::CreateFence(&fence_params, &ctx->fences[i]);
+        result = sce::Gnmx::CreateFence(&fence_params, (void**)&ctx->fences[i]);
         if (result != sce::Gnmx::kResultOk) {
             printf("Failed to create fence %d: %d\n", i, result);
             return false;
         }
 
         sce::Gnmx::SemaphoreCreateParams sem_params = {};
-        result = sce::Gnmx::CreateSemaphore(&sem_params, &ctx->semaphores[i]);
+        result = sce::Gnmx::CreateSemaphore(&sem_params, (void**)&ctx->semaphores[i]);
         if (result != sce::Gnmx::kResultOk) {
             printf("Failed to create semaphore %d: %d\n", i, result);
             return false;
@@ -270,26 +284,26 @@ void gnmx_shutdown(GnmxContext* ctx) {
     // Wait for all fences
     for (int i = 0; i < 3; i++) {
         if (ctx->fences[i]) {
-            sce::Gnmx::WaitForFence(ctx->fences[i], UINT64_MAX);
+            sce::Gnmx::WaitForFence(FENCE_PTR(ctx->fences[i]), UINT64_MAX);
         }
     }
 
     // Cleanup resources
     for (int i = 0; i < 3; i++) {
-        if (ctx->cmd_buffers[i]) sce::Gnmx::DestroyCommandBuffer(ctx->cmd_buffers[i]);
-        if (ctx->render_targets[i]) sce::Gnmx::DestroyTexture(ctx->render_targets[i]);
-        if (ctx->depth_targets[i]) sce::Gnmx::DestroyTexture(ctx->depth_targets[i]);
-        if (ctx->fences[i]) sce::Gnmx::DestroyFence(ctx->fences[i]);
-        if (ctx->semaphores[i]) sce::Gnmx::DestroySemaphore(ctx->semaphores[i]);
+        if (ctx->cmd_buffers[i]) sce::Gnmx::DestroyCommandBuffer(CMD_BUFFER_PTR(ctx->cmd_buffers[i]));
+        if (ctx->render_targets[i]) sce::Gnmx::DestroyTexture(TEXTURE_PTR(ctx->render_targets[i]));
+        if (ctx->depth_targets[i]) sce::Gnmx::DestroyTexture(TEXTURE_PTR(ctx->depth_targets[i]));
+        if (ctx->fences[i]) sce::Gnmx::DestroyFence(FENCE_PTR(ctx->fences[i]));
+        if (ctx->semaphores[i]) sce::Gnmx::DestroySemaphore(SEMAPHORE_PTR(ctx->semaphores[i]));
     }
 
-    if (ctx->ui_pipeline) sce::Gnmx::DestroyGraphicsPipeline(ctx->ui_pipeline);
-    if (ctx->text_pipeline) sce::Gnmx::DestroyGraphicsPipeline(ctx->text_pipeline);
-    if (ctx->view_proj_buffer) sce::Gnmx::DestroyBuffer(ctx->view_proj_buffer);
-    if (ctx->font_atlas_texture) sce::Gnmx::DestroyTexture(ctx->font_atlas_texture);
-    if (ctx->font_atlas_sampler) sce::Gnmx::DestroySampler(ctx->font_atlas_sampler);
+    if (ctx->ui_pipeline) sce::Gnmx::DestroyGraphicsPipeline(GRAPHICS_PIPELINE_PTR(ctx->ui_pipeline));
+    if (ctx->text_pipeline) sce::Gnmx::DestroyGraphicsPipeline(GRAPHICS_PIPELINE_PTR(ctx->text_pipeline));
+    if (ctx->view_proj_buffer) sce::Gnmx::DestroyBuffer(BUFFER_PTR(ctx->view_proj_buffer));
+    if (ctx->font_atlas_texture) sce::Gnmx::DestroyTexture(TEXTURE_PTR(ctx->font_atlas_texture));
+    if (ctx->font_atlas_sampler) sce::Gnmx::DestroySampler(SAMPLER_PTR(ctx->font_atlas_sampler));
 
-    if (ctx->device) sce::Gnmx::DestroyDevice(ctx->device);
+    if (ctx->device) sce::Gnmx::DestroyDevice(DEVICE_PTR(ctx->device));
 
     sceSysmoduleUnloadModule(SCE_SYSMODULE_VIDEO_OUT);
     sceSysmoduleUnloadModule(SCE_SYSMODULE_GNM);
@@ -299,29 +313,35 @@ void gnmx_shutdown(GnmxContext* ctx) {
 
 bool gnmx_begin_frame(GnmxContext* ctx) {
     // Wait for fence
-    sce::Gnmx::WaitForFence(ctx->fences[ctx->current_buffer], UINT64_MAX);
-    sce::Gnmx::ResetFence(ctx->fences[ctx->current_buffer]);
+    sce::Gnmx::WaitForFence(FENCE_PTR(ctx->fences[ctx->current_buffer]), UINT64_MAX);
+    sce::Gnmx::ResetFence(FENCE_PTR(ctx->fences[ctx->current_buffer]));
 
     // Reset command buffer
-    sce::Gnmx::ResetCommandBuffer(ctx->cmd_buffers[ctx->current_buffer]);
+    sce::Gnmx::ResetCommandBuffer(CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]));
 
     // Begin command buffer
-    sce::Gnmx::BeginCommandBuffer(ctx->cmd_buffers[ctx->current_buffer]);
+    sce::Gnmx::BeginCommandBuffer(CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]));
 
     return true;
 }
 
 void gnmx_end_frame(GnmxContext* ctx) {
     // End command buffer
-    sce::Gnmx::EndCommandBuffer(ctx->cmd_buffers[ctx->current_buffer]);
+    sce::Gnmx::EndCommandBuffer(CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]));
 
     // Submit
-    sce::Gnmx::SubmitCommandBuffer(ctx->graphics_queue, ctx->cmd_buffers[ctx->current_buffer],
-                                    ctx->fences[ctx->current_buffer], ctx->semaphores[ctx->current_buffer]);
+    sce::Gnmx::SubmitCommandBuffer(
+        CMD_BUFFER_PTR(ctx->graphics_queue),
+        CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]),
+        FENCE_PTR(ctx->fences[ctx->current_buffer]),
+        SEMAPHORE_PTR(ctx->semaphores[ctx->current_buffer])
+    );
 
     // Flip
     SceVideoOutFlipStatus flip_status = {};
-    sceVideoOutFlip(0, ctx->current_buffer, &flip_status);
+    // current_buffer holds the buffer ID from sceVideoOutRegisterBuffers
+    uint32_t buffer_id = (uint32_t)(uintptr_t)ctx->render_targets[ctx->current_buffer];
+    sceVideoOutFlip(0, buffer_id, &flip_status);
 
     // Advance buffer
     ctx->current_buffer = (ctx->current_buffer + 1) % 3;
@@ -340,25 +360,29 @@ void gnmx_set_viewport(GnmxContext* ctx, float x, float y, float w, float h) {
     viewport.height = h;
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
-    sce::Gnmx::SetViewport(ctx->cmd_buffers[ctx->current_buffer], &viewport);
+    sce::Gnmx::SetViewport(CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]), &viewport);
 
     sce::Gnm::Scissor scissor = {};
     scissor.left = (int)x;
     scissor.top = (int)y;
     scissor.right = (int)(x + w);
     scissor.bottom = (int)(y + h);
-    sce::Gnmx::SetScissor(ctx->cmd_buffers[ctx->current_buffer], &scissor);
+    sce::Gnmx::SetScissor(CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]), &scissor);
 }
 
 void gnmx_clear(GnmxContext* ctx, float r, float g, float b, float a) {
-    sce::Gnmx::SetRenderTarget(ctx->cmd_buffers[ctx->current_buffer],
-                                ctx->render_targets[ctx->current_buffer],
-                                ctx->depth_targets[ctx->current_buffer]);
+    sce::Gnmx::SetRenderTarget(
+        CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]),
+        TEXTURE_PTR(ctx->render_targets[ctx->current_buffer]),
+        TEXTURE_PTR(ctx->depth_targets[ctx->current_buffer])
+    );
 
-    sce::Gnmx::ClearRenderTarget(ctx->cmd_buffers[ctx->current_buffer],
-                                  ctx->render_targets[ctx->current_buffer], r, g, b, a);
-    sce::Gnmx::ClearDepthStencil(ctx->cmd_buffers[ctx->current_buffer],
-                                  ctx->depth_targets[ctx->current_buffer], 1.0f, 0);
+    sce::Gnmx::ClearRenderTarget(
+        CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]),
+        TEXTURE_PTR(ctx->render_targets[ctx->current_buffer]), r, g, b, a);
+    sce::Gnmx::ClearDepthStencil(
+        CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]),
+        TEXTURE_PTR(ctx->depth_targets[ctx->current_buffer]), 1.0f, 0);
 }
 
 void gnmx_draw_quad(GnmxContext* ctx, float x, float y, float w, float h,
@@ -368,7 +392,10 @@ void gnmx_draw_quad(GnmxContext* ctx, float x, float y, float w, float h,
     (void)rounding;  // Unused for now
 
     // Set UI pipeline
-    sce::Gnmx::SetGraphicsPipeline(ctx->cmd_buffers[ctx->current_buffer], ctx->ui_pipeline);
+    sce::Gnmx::SetGraphicsPipeline(
+        CMD_BUFFER_PTR(ctx->cmd_buffers[ctx->current_buffer]),
+        GRAPHICS_PIPELINE_PTR(ctx->ui_pipeline)
+    );
 
     // Set vertex buffer with quad vertices
     // For now, just a stub - real impl in ui_draw.c
@@ -391,7 +418,7 @@ void gnmx_update_viewproj(GnmxContext* ctx, float width, float height) {
     };
 
     // Upload to constant buffer
-    void* mapped = sce::Gnmx::MapBuffer(ctx->view_proj_buffer, 0, 64);
+    void* mapped = sce::Gnmx::MapBuffer(BUFFER_PTR(ctx->view_proj_buffer), 0, 64);
     memcpy(mapped, proj, 64);
-    sce::Gnmx::UnmapBuffer(ctx->view_proj_buffer);
+    sce::Gnmx::UnmapBuffer(BUFFER_PTR(ctx->view_proj_buffer));
 }

@@ -310,74 +310,74 @@ class Semaphore;
 class ConstantBuffer;
 
 // Device management
-Result CreateDevice(const DeviceCreateParams* params, Device** device);
-void DestroyDevice(Device* device);
+Result CreateDevice(const DeviceCreateParams* params, void** device);
+void DestroyDevice(void* device);
 
 // Queue access
-CommandBuffer* GetGraphicsQueue(Device* device);
-CommandBuffer* GetComputeQueue(Device* device);
+void* GetGraphicsQueue(void* device);
+void* GetComputeQueue(void* device);
 
 // Command buffer management
-Result CreateCommandBuffer(const CommandBufferCreateParams* params, CommandBuffer** buffer);
-void DestroyCommandBuffer(CommandBuffer* buffer);
-void BeginCommandBuffer(CommandBuffer* buffer);
-void EndCommandBuffer(CommandBuffer* buffer);
-void ResetCommandBuffer(CommandBuffer* buffer);
+Result CreateCommandBuffer(const CommandBufferCreateParams* params, void** buffer);
+void DestroyCommandBuffer(void* buffer);
+void BeginCommandBuffer(void* buffer);
+void EndCommandBuffer(void* buffer);
+void ResetCommandBuffer(void* buffer);
 
 // Texture management
-Result CreateTexture(const TextureCreateParams* params, Texture** texture);
-void DestroyTexture(Texture* texture);
+Result CreateTexture(const TextureCreateParams* params, void** texture);
+void DestroyTexture(void* texture);
 
 // Buffer management
-Result CreateBuffer(const BufferCreateParams* params, Buffer** buffer);
-void DestroyBuffer(Buffer* buffer);
-void* MapBuffer(Buffer* buffer, size_t offset, size_t size);
-void UnmapBuffer(Buffer* buffer);
+Result CreateBuffer(const BufferCreateParams* params, void** buffer);
+void DestroyBuffer(void* buffer);
+void* MapBuffer(void* buffer, size_t offset, size_t size);
+void UnmapBuffer(void* buffer);
 
 // Sampler management
-Result CreateSampler(const SamplerCreateParams* params, Sampler** sampler);
-void DestroySampler(Sampler* sampler);
+Result CreateSampler(const SamplerCreateParams* params, void** sampler);
+void DestroySampler(void* sampler);
 
 // Pipeline management
-Result CreateGraphicsPipeline(const GraphicsPipelineCreateParams* params, GraphicsPipeline** pipeline);
-void DestroyGraphicsPipeline(GraphicsPipeline* pipeline);
-Result CreateComputePipeline(const void* shaderCode, size_t shaderSize, ComputePipeline** pipeline);
-void DestroyComputePipeline(ComputePipeline* pipeline);
+Result CreateGraphicsPipeline(const GraphicsPipelineCreateParams* params, void** pipeline);
+void DestroyGraphicsPipeline(void* pipeline);
+Result CreateComputePipeline(const void* shaderCode, size_t shaderSize, void** pipeline);
+void DestroyComputePipeline(void* pipeline);
 
 // Synchronization
-Result CreateFence(const FenceCreateParams* params, Fence** fence);
-void DestroyFence(Fence* fence);
-void ResetFence(Fence* fence, uint64_t value = 0);
-void WaitForFence(Fence* fence, uint64_t value);
+Result CreateFence(const FenceCreateParams* params, void** fence);
+void DestroyFence(void* fence);
+void ResetFence(void* fence, uint64_t value = 0);
+void WaitForFence(void* fence, uint64_t value);
 
-Result CreateSemaphore(const SemaphoreCreateParams* params, Semaphore** semaphore);
-void DestroySemaphore(Semaphore* semaphore);
+Result CreateSemaphore(const SemaphoreCreateParams* params, void** semaphore);
+void DestroySemaphore(void* semaphore);
 
 // Command buffer submission
-void SubmitCommandBuffer(CommandBuffer* queue, CommandBuffer* buffer, Fence* fence = nullptr, Semaphore* semaphore = nullptr);
+void SubmitCommandBuffer(void* queue, void* buffer, void* fence = nullptr, void* semaphore = nullptr);
 
 // Render state
-void SetGraphicsPipeline(CommandBuffer* buffer, GraphicsPipeline* pipeline);
-void SetComputePipeline(CommandBuffer* buffer, ComputePipeline* pipeline);
-void SetRenderTarget(CommandBuffer* buffer, uint32_t index, Texture* texture);
-void SetRenderTargets(CommandBuffer* buffer, uint32_t count, Texture** textures, Texture* depthStencil);
-void SetViewport(CommandBuffer* buffer, const Viewport* viewport);
-void SetScissor(CommandBuffer* buffer, const Scissor* scissor);
-void SetVertexBuffer(CommandBuffer* cmdBuffer, uint32_t slot, Buffer* buffer, uint32_t offset, uint32_t stride);
-void SetIndexBuffer(CommandBuffer* cmdBuffer, Buffer* buffer, uint32_t offset, uint32_t indexSize);
-void SetConstantBuffer(CommandBuffer* cmdBuffer, uint32_t slot, Buffer* buffer, uint32_t offset, uint32_t size);
-void SetShaderResource(CommandBuffer* buffer, uint32_t slot, Texture* texture);
-void SetSampler(CommandBuffer* buffer, uint32_t slot, Sampler* sampler);
+void SetGraphicsPipeline(void* buffer, void* pipeline);
+void SetComputePipeline(void* buffer, void* pipeline);
+void SetRenderTarget(void* buffer, uint32_t index, void* texture);
+void SetRenderTargets(void* buffer, uint32_t count, void** textures, void* depthStencil);
+void SetViewport(void* buffer, const Viewport* viewport);
+void SetScissor(void* buffer, const Scissor* scissor);
+void SetVertexBuffer(void* cmdBuffer, uint32_t slot, void* buffer, uint32_t offset, uint32_t stride);
+void SetIndexBuffer(void* cmdBuffer, void* buffer, uint32_t offset, uint32_t indexSize);
+void SetConstantBuffer(void* cmdBuffer, uint32_t slot, void* buffer, uint32_t offset, uint32_t size);
+void SetShaderResource(void* buffer, uint32_t slot, void* texture);
+void SetSampler(void* buffer, uint32_t slot, void* sampler);
 
 // Draw commands
-void Draw(CommandBuffer* buffer, uint32_t vertexCount, uint32_t startVertex, uint32_t instanceCount, uint32_t startInstance);
-void DrawIndexed(CommandBuffer* buffer, uint32_t indexCount, uint32_t startIndex, int32_t baseVertex, uint32_t instanceCount, uint32_t startInstance);
-void DrawInstanced(CommandBuffer* buffer, uint32_t vertexCount, uint32_t instanceCount, uint32_t startVertex, uint32_t startInstance);
-void DrawIndexedInstanced(CommandBuffer* buffer, uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance);
+void Draw(void* buffer, uint32_t vertexCount, uint32_t startVertex, uint32_t instanceCount, uint32_t startInstance);
+void DrawIndexed(void* buffer, uint32_t indexCount, uint32_t startIndex, int32_t baseVertex, uint32_t instanceCount, uint32_t startInstance);
+void DrawInstanced(void* buffer, uint32_t vertexCount, uint32_t instanceCount, uint32_t startVertex, uint32_t startInstance);
+void DrawIndexedInstanced(void* buffer, uint32_t indexCount, uint32_t instanceCount, uint32_t startIndex, int32_t baseVertex, uint32_t startInstance);
 
 // Clear commands
-void ClearRenderTarget(CommandBuffer* buffer, Texture* texture, const float color[4]);
-void ClearDepthStencil(CommandBuffer* buffer, Texture* texture, float depth, uint32_t stencil);
+void ClearRenderTarget(void* buffer, void* texture, const float color[4]);
+void ClearDepthStencil(void* buffer, void* texture, float depth, uint32_t stencil);
 
 // Shader parsing
 Shader ParseShader(const void* data, size_t size);
