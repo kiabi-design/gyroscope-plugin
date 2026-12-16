@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "font.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,7 +53,7 @@ typedef struct UIInput {
     bool touch_active;
 
     // Previous frame for edge detection
-    struct UIInput prev;
+    UIInput* prev;
 } UIInput;
 
 // Focus navigation

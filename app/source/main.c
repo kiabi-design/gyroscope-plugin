@@ -4,6 +4,7 @@
 #include "config_ui.h"
 #include "ini_rw.h"
 #include "gyro_preview.h"
+#include "game_list.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -196,9 +197,10 @@ int main(int argc, char* argv[]) {
 
 void read_pad_input(UIInput* input) {
     // Copy previous state for edge detection
-    input->prev = *input;
+    static UIInput prev_input = {0};
+    input->prev = &prev_input;
+    *prev_input = *input;
     memset(input, 0, sizeof(UIInput));
-    input->prev = input->prev;  // Keep previous
 
     // Read DS4 state
     ScePadData pad_data;
